@@ -7,6 +7,7 @@ export interface DynamicWeatherBackdropProps {
   windSpeed?: number;
   windDirection?: number;
   cloudCover?: number;
+  precipitation?: number;
 }
 
 type WeatherCategory =
@@ -52,8 +53,13 @@ export function DynamicWeatherBackdrop({
   windSpeed = 12,
   windDirection = 180,
   cloudCover = 20,
+  precipitation = 0,
 }: DynamicWeatherBackdropProps) {
   const category = useMemo(() => getWeatherCategory(weatherCode, isDay), [weatherCode, isDay]);
+  const showNightStars =
+    !isDay &&
+    precipitation <= 0 &&
+    (category === 'clear-night' || (category === 'partly-cloudy' && cloudCover < 80));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [ambientFlash, setAmbientFlash] = useState(false);
 
@@ -433,8 +439,8 @@ export function DynamicWeatherBackdrop({
         />
       </AnimatePresence>
 
-      {/* 2. Night Sky: Twinkling Stars, Aurora Band & Lunar Corona */}
-      {!isDay && (
+      {/* 2. Night Sky: Twinkling Stars, Aurora Band & Lunar Corona (hidden when overcast or raining) */}
+      {showNightStars && (
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           <svg className="absolute inset-0 w-full h-full opacity-65" xmlns="http://www.w3.org/2000/svg">
             <g fill="#ffffff">
@@ -453,16 +459,14 @@ export function DynamicWeatherBackdrop({
             </g>
           </svg>
 
-          {(category === 'clear-night' || category === 'partly-cloudy') && (
-            <div
-              className="absolute top-[4%] left-[-10%] w-[120vw] h-52 opacity-40 pointer-events-none atmos-aurora-drift"
-              style={{
-                background:
-                  'linear-gradient(100deg, transparent 10%, rgba(56, 189, 248, 0.14) 38%, rgba(168, 85, 247, 0.14) 68%, transparent 92%)',
-                filter: 'blur(42px)',
-              }}
-            />
-          )}
+          <div
+            className="absolute top-[4%] left-[-10%] w-[120vw] h-52 opacity-40 pointer-events-none atmos-aurora-drift"
+            style={{
+              background:
+                'linear-gradient(100deg, transparent 10%, rgba(56, 189, 248, 0.14) 38%, rgba(168, 85, 247, 0.14) 68%, transparent 92%)',
+              filter: 'blur(42px)',
+            }}
+          />
 
           <div
             className="absolute top-[8%] right-[15%] w-72 h-72 rounded-full pointer-events-none"

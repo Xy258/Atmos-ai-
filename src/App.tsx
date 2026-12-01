@@ -750,6 +750,7 @@ function Home() {
         windSpeed={current?.wind_speed_10m ?? 12}
         windDirection={current?.wind_direction_10m ?? 180}
         cloudCover={current?.cloud_cover ?? 20}
+        precipitation={current?.precipitation ?? 0}
       />
       <div className="atmos-shell">
         <Sidebar

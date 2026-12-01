@@ -145,7 +145,10 @@ export function AtmosphericStateWeatherAnimation({
     animType === 'overcast' ||
     isPrecip;
   const isFoggy = animType === 'fog' || animType === 'rime-fog';
-  const isNightSky = animType === 'clear-night' || animType === 'partly-cloudy-night';
+  const isNightSky =
+    (animType === 'clear-night' || (animType === 'partly-cloudy-night' && cloudCover < 80)) &&
+    !isPrecip &&
+    precipitation <= 0;
   const isSunnyDay = animType === 'sunny' || animType === 'partly-cloudy-day';
 
   // Thunderstorm periodic lightning flash synchronized inside Atmospheric State card
