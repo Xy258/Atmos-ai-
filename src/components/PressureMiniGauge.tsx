@@ -15,9 +15,9 @@ export function PressureMiniGauge({
   // Pressure characterization
   // Standard sea-level = 1013.25 hPa
   const pressureState = React.useMemo(() => {
-    if (surfacePressureHpa > 1022) return { label: 'High pressure', desc: 'Fair, settled & calm skies', color: 'text-emerald-400' };
-    if (surfacePressureHpa < 1005) return { label: 'Low pressure', desc: 'Front / storm system active', color: 'text-amber-400' };
-    return { label: 'Normal / Stable', desc: 'Steady atmospheric equilibrium', color: 'text-sky-400' };
+    if (surfacePressureHpa > 1022) return { label: 'High pressure', desc: 'Fair, settled & calm skies', color: 'text-emerald-600 dark:text-emerald-400' };
+    if (surfacePressureHpa < 1005) return { label: 'Low pressure', desc: 'Front / storm system active', color: 'text-amber-600 dark:text-amber-400' };
+    return { label: 'Normal / Stable', desc: 'Steady atmospheric equilibrium', color: 'text-sky-600 dark:text-sky-400' };
   }, [surfacePressureHpa]);
 
   // Position on scale (980 hPa to 1040 hPa)
@@ -25,10 +25,10 @@ export function PressureMiniGauge({
 
   const TrendIcon = pressureTrend === 'rising' ? TrendingUp : pressureTrend === 'falling' ? TrendingDown : Minus;
   const trendText = pressureTrend === 'rising' ? 'Rising' : pressureTrend === 'falling' ? 'Falling' : 'Steady';
-  const trendColor = pressureTrend === 'rising' ? 'text-emerald-400' : pressureTrend === 'falling' ? 'text-amber-400' : 'text-slate-300';
+  const trendColor = pressureTrend === 'rising' ? 'text-emerald-600 dark:text-emerald-400' : pressureTrend === 'falling' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-600 dark:text-slate-300';
 
   return (
-    <div className="w-full mt-3 pt-2 border-t border-slate-900/10 dark:border-white/10 flex flex-col justify-between flex-1 select-none min-w-0 max-w-full overflow-hidden">
+    <div className="w-full mt-3 pt-2 border-t border-slate-900/10 dark:border-white/10 flex flex-col justify-between flex-1 select-none min-w-0 max-w-full overflow-hidden tabular-nums">
       <div className="flex items-center justify-between flex-wrap gap-x-1.5 gap-y-0.5 text-[clamp(9px,2.2vw,10.5px)] font-mono mb-1.5 min-w-0">
         <span className="flex items-center gap-1 text-muted-foreground min-w-0">
           <Gauge className="w-[clamp(11px,2.4vw,13px)] h-[clamp(11px,2.4vw,13px)] text-cyan-500 dark:text-cyan-400 shrink-0" />

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState, useEffect } from 'react';
+import React, { useCallback, useId, useMemo, useRef, useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   ResponsiveContainer,
@@ -12,15 +12,12 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  type TooltipProps,
 } from 'recharts';
 import {
   TrendingUp,
   TrendingDown,
   Minus,
   Droplets,
-  CloudSun,
-  Sparkles,
 } from 'lucide-react';
 import {
   buildHourlyChartData,
@@ -164,7 +161,7 @@ function CustomChartTooltip({ active, payload, tempUnit }: CustomTooltipProps) {
         {condition}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', color: '#38bdf8', paddingTop: '4px', borderTop: '1px solid hsl(var(--border) / 0.6)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', color: '#0284c7', paddingTop: '4px', borderTop: '1px solid hsl(var(--border) / 0.6)' }} className="dark:!text-sky-400">
         <Droplets size={11} />
         <span>{point.pop}% rain chance</span>
       </div>
@@ -219,7 +216,7 @@ function CustomRainTooltip({ active, payload, tempUnit }: CustomRainTooltipProps
       </div>
 
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', margin: '4px 0' }}>
-        <span style={{ fontFamily: 'var(--app-font-serif)', fontSize: '24px', fontWeight: 700, color: '#38bdf8', letterSpacing: '-0.03em', lineHeight: 1 }}>
+        <span style={{ fontFamily: 'var(--app-font-serif)', fontSize: '24px', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }} className="text-sky-700 dark:text-sky-400">
           {point.pop}%
         </span>
         <span style={{ fontFamily: 'var(--app-font-mono)', fontSize: '11px', color: 'hsl(var(--muted-foreground))' }}>
@@ -232,7 +229,7 @@ function CustomRainTooltip({ active, payload, tempUnit }: CustomRainTooltipProps
       </div>
 
       <div style={{ fontSize: '10.5px', color: 'hsl(var(--muted-foreground))', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', paddingTop: '4px', borderTop: '1px solid hsl(var(--border) / 0.6)' }}>
-        <Droplets size={11} color="#38bdf8" />
+        <Droplets size={11} className="text-sky-600 dark:text-sky-400" />
         <span>Temp: {point.temperature}°{tempUnit}</span>
         <span>·</span>
         <span>{condition}</span>
@@ -256,6 +253,7 @@ export function HourlyTemperatureChart({
 }: HourlyTemperatureChartProps) {
   // Toggle between 12-hour focus and full 24-hour day
   const [hoursCount, setHoursCount] = useState<12 | 24>(12);
+  const svgUid = useId().replace(/:/g, '');
 
   // Build the hourly data points
   const chartData = useMemo(() => {
@@ -315,11 +313,18 @@ export function HourlyTemperatureChart({
 
   // Persistent coordinate tracking so indicator dot slides smoothly on selection changes
   const coordsMapRef = useRef<Record<number, { x: number; y: number }>>({});
+  const selectedHourRef = useRef(selectedHour);
+  selectedHourRef.current = selectedHour;
   const [activePoint, setActivePoint] = useState<{ x: number; y: number } | null>(null);
 
-  const handleCoord = (index: number, x: number, y: number) => {
+  useEffect(() => {
+    coordsMapRef.current = {};
+    setActivePoint(null);
+  }, [times, hourlyStart, hoursCount, tempUnit]);
+
+  const handleCoord = useCallback((index: number, x: number, y: number) => {
     coordsMapRef.current[index] = { x, y };
-    if (index === selectedHour) {
+    if (index === selectedHourRef.current) {
       setActivePoint((prev) => {
         if (!prev || Math.abs(prev.x - x) > 0.5 || Math.abs(prev.y - y) > 0.5) {
           return { x, y };
@@ -327,7 +332,7 @@ export function HourlyTemperatureChart({
         return prev;
       });
     }
-  };
+  }, []);
 
   useEffect(() => {
     const coord = coordsMapRef.current[selectedHour];
@@ -340,7 +345,7 @@ export function HourlyTemperatureChart({
 
   return (
     <div
-      className={`hourly-trend-card ${className}`}
+      className={`hourly-trend-card tabular-nums ${className}`}
       data-testid="card-hourly-temperature-trend"
       style={{
         border: '1px solid hsl(var(--card-border))',
@@ -413,38 +418,14 @@ export function HourlyTemperatureChart({
         {/* Telemetry badges & Range Switcher */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              padding: '3px 9px',
-              borderRadius: '999px',
-              background: 'rgba(56, 189, 248, 0.12)',
-              border: '1px solid rgba(56, 189, 248, 0.25)',
-              color: '#38bdf8',
-              fontFamily: 'var(--app-font-mono)',
-              fontSize: '10.5px',
-              fontWeight: 500,
-            }}
+            className="inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-md bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-300 font-mono text-[10.5px] font-medium"
             title={`Lowest point at ${stats.troughLabel}`}
           >
             <span>Low {stats.minTemp}°{tempUnit}</span>
           </div>
 
           <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              padding: '3px 9px',
-              borderRadius: '999px',
-              background: 'rgba(245, 158, 11, 0.14)',
-              border: '1px solid rgba(245, 158, 11, 0.3)',
-              color: '#f59e0b',
-              fontFamily: 'var(--app-font-mono)',
-              fontSize: '10.5px',
-              fontWeight: 500,
-            }}
+            className="inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 font-mono text-[10.5px] font-medium"
             title={`Peak temperature at ${stats.peakLabel}`}
           >
             <span>High {stats.maxTemp}°{tempUnit}</span>
@@ -545,7 +526,7 @@ export function HourlyTemperatureChart({
           >
             <defs>
               {/* Subtle line glow filter */}
-              <filter id="tempLineGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <filter id={`tempLineGlow-${svgUid}`} x="-20%" y="-20%" width="140%" height="140%">
                 <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#f59e0b" floodOpacity="0.4" />
               </filter>
             </defs>
@@ -593,7 +574,7 @@ export function HourlyTemperatureChart({
               name="Temperature"
               stroke="#f59e0b"
               strokeWidth={2.75}
-              filter="url(#tempLineGlow)"
+              filter={`url(#tempLineGlow-${svgUid})`}
               isAnimationActive={true}
               animationDuration={800}
               dot={
@@ -646,7 +627,7 @@ export function HourlyTemperatureChart({
                 fill="rgba(245, 158, 11, 0.24)"
                 stroke="#f59e0b"
                 strokeWidth={1.5}
-                className="animate-pulse"
+                className="motion-safe:animate-pulse"
               />
               {/* Central glowing core dot */}
               <circle
@@ -694,36 +675,18 @@ export function HourlyTemperatureChart({
             <Droplets size={15} />
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <h4
-                style={{
-                  fontFamily: 'var(--app-font-serif)',
-                  fontSize: '14px',
-                  fontWeight: 600,
-                  letterSpacing: '-0.02em',
-                  margin: 0,
-                  color: 'hsl(var(--foreground))',
-                }}
-              >
-                Rain Probability Throughout the Day
-              </h4>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '3px',
-                  fontFamily: 'var(--app-font-mono)',
-                  fontSize: '9.5px',
-                  padding: '1px 6px',
-                  borderRadius: '999px',
-                  background: 'rgba(56, 189, 248, 0.1)',
-                  color: '#38bdf8',
-                  border: '1px solid rgba(56, 189, 248, 0.25)',
-                }}
-              >
-                % likelihood
-              </span>
-            </div>
+            <h4
+              style={{
+                fontFamily: 'var(--app-font-serif)',
+                fontSize: '14px',
+                fontWeight: 600,
+                letterSpacing: '-0.02em',
+                margin: 0,
+                color: 'hsl(var(--foreground))',
+              }}
+            >
+              Rain Probability Throughout the Day
+            </h4>
             <span
               style={{
                 fontSize: '10.5px',
@@ -731,34 +694,20 @@ export function HourlyTemperatureChart({
                 fontFamily: 'var(--app-font-mono)',
               }}
             >
-              Hourly precipitation chance · Tap bar to select hour
+              Hourly precipitation chance (%) · Tap bar to select hour
             </span>
           </div>
         </div>
 
-        {/* Rain stats telemetry badges */}
+        {/* Rain stats telemetry summary */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           {rainStats.hasRain ? (
             <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '3px 9px',
-                borderRadius: '999px',
-                background:
-                  rainStats.maxPop >= 50
-                    ? 'rgba(2, 132, 199, 0.18)'
-                    : 'rgba(56, 189, 248, 0.12)',
-                border:
-                  rainStats.maxPop >= 50
-                    ? '1px solid rgba(2, 132, 199, 0.4)'
-                    : '1px solid rgba(56, 189, 248, 0.28)',
-                color: rainStats.maxPop >= 50 ? '#0284c7' : '#38bdf8',
-                fontFamily: 'var(--app-font-mono)',
-                fontSize: '10.5px',
-                fontWeight: 500,
-              }}
+              className={`inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-md font-mono text-[10.5px] font-medium border ${
+                rainStats.maxPop >= 50
+                  ? 'bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300'
+                  : 'bg-sky-500/10 border-sky-500/25 text-sky-700 dark:text-sky-300'
+              }`}
               title={`Peak rain chance of ${rainStats.maxPop}% at ${rainStats.peakTime}`}
             >
               <Droplets size={11} />
@@ -766,21 +715,9 @@ export function HourlyTemperatureChart({
             </div>
           ) : (
             <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '3px 9px',
-                borderRadius: '999px',
-                background: 'rgba(34, 197, 94, 0.12)',
-                border: '1px solid rgba(34, 197, 94, 0.28)',
-                color: '#15803d',
-                fontFamily: 'var(--app-font-mono)',
-                fontSize: '10.5px',
-                fontWeight: 500,
-              }}
+              className="inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-md bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono text-[10.5px] font-medium"
             >
-              <span>✨ 0% · Dry throughout the day</span>
+              <span>0% · Dry throughout the day</span>
             </div>
           )}
         </div>
@@ -809,28 +746,28 @@ export function HourlyTemperatureChart({
           >
             <defs>
               {/* Rain Bar Gradients based on probability level */}
-              <linearGradient id="rainBarLow" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={`rainBarLow-${svgUid}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#7dd3fc" stopOpacity={0.85} />
                 <stop offset="100%" stopColor="#38bdf8" stopOpacity={0.45} />
               </linearGradient>
 
-              <linearGradient id="rainBarMed" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={`rainBarMed-${svgUid}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.95} />
                 <stop offset="100%" stopColor="#0284c7" stopOpacity={0.65} />
               </linearGradient>
 
-              <linearGradient id="rainBarHigh" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={`rainBarHigh-${svgUid}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#60a5fa" stopOpacity={1} />
                 <stop offset="100%" stopColor="#2563eb" stopOpacity={0.8} />
               </linearGradient>
 
-              <linearGradient id="rainBarSelected" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={`rainBarSelected-${svgUid}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#a5f3fc" stopOpacity={1} />
                 <stop offset="100%" stopColor="#0ea5e9" stopOpacity={0.95} />
               </linearGradient>
 
               {/* Bar Glow Filter */}
-              <filter id="rainBarGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <filter id={`rainBarGlow-${svgUid}`} x="-20%" y="-20%" width="140%" height="140%">
                 <feDropShadow dx="0" dy="1" stdDeviation="2" floodColor="#38bdf8" floodOpacity="0.4" />
               </filter>
             </defs>
@@ -888,7 +825,7 @@ export function HourlyTemperatureChart({
                 position="top"
                 formatter={(val: any) => (Number(val) > 0 ? `${val}%` : '')}
                 style={{
-                  fill: '#38bdf8',
+                  fill: '#0284c7',
                   fontSize: hoursCount === 24 ? '8px' : '9.5px',
                   fontFamily: 'var(--app-font-mono)',
                   fontWeight: 600,
@@ -897,26 +834,26 @@ export function HourlyTemperatureChart({
               />
               {chartData.map((entry) => {
                 const isSelected = entry.index === selectedHour;
-                let fill = 'url(#rainBarMed)';
+                let fill = `url(#rainBarMed-${svgUid})`;
                 if (isSelected) {
-                  fill = 'url(#rainBarSelected)';
+                  fill = `url(#rainBarSelected-${svgUid})`;
                 } else if (entry.pop === 0) {
                   fill = 'hsl(var(--muted-foreground))';
                 } else if (entry.pop <= 25) {
-                  fill = 'url(#rainBarLow)';
+                  fill = `url(#rainBarLow-${svgUid})`;
                 } else if (entry.pop > 65) {
-                  fill = 'url(#rainBarHigh)';
+                  fill = `url(#rainBarHigh-${svgUid})`;
                 }
 
                 return (
                   <Cell
                     key={`rain-bar-${entry.index}`}
                     fill={fill}
-                    stroke={isSelected ? '#38bdf8' : 'none'}
+                    stroke={isSelected ? '#0ea5e9' : 'none'}
                     strokeWidth={isSelected ? 1.8 : 0}
                     opacity={entry.pop === 0 ? (isSelected ? 0.6 : 0.22) : isSelected ? 1 : 0.88}
                     style={{
-                      filter: isSelected ? 'url(#rainBarGlow)' : undefined,
+                      filter: isSelected ? `url(#rainBarGlow-${svgUid})` : undefined,
                       transition: 'opacity 0.2s ease, filter 0.2s ease',
                     }}
                   />

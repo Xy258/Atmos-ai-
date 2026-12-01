@@ -29,18 +29,16 @@ export function PrecipitationMiniChart({
       const timeStr = hourlyTimes[idx];
       let label = `+${i}h`;
       if (timeStr) {
-        try {
-          const date = new Date(timeStr);
+        const match = timeStr.match(/T(\d{2})/);
+        if (match) {
+          const h = Number(match[1]);
           if (timeFormat === '24h') {
-            label = `${date.getHours()}h`;
+            label = `${h}h`;
           } else {
-            const h = date.getHours();
             const ampm = h >= 12 ? 'p' : 'a';
             const h12 = h % 12 || 12;
             label = `${h12}${ampm}`;
           }
-        } catch {
-          label = `+${i}h`;
         }
       }
       list.push({ hour: label, prob, isCurrent: i === 0 });
@@ -58,7 +56,7 @@ export function PrecipitationMiniChart({
   };
 
   return (
-    <div className="w-full mt-3 pt-2 border-t border-slate-900/10 dark:border-white/10 flex flex-col justify-between flex-1 select-none min-w-0 max-w-full overflow-hidden">
+    <div className="w-full mt-3 pt-2 border-t border-slate-900/10 dark:border-white/10 flex flex-col justify-between flex-1 select-none min-w-0 max-w-full overflow-hidden tabular-nums">
       <div className="flex items-center justify-between flex-wrap gap-x-1.5 gap-y-0.5 text-[clamp(9px,2.2vw,10.5px)] font-mono text-muted-foreground mb-1.5 min-w-0">
         <span className="flex items-center gap-1 min-w-0">
           <CloudRain className="w-[clamp(11px,2.4vw,13px)] h-[clamp(11px,2.4vw,13px)] text-cyan-500 dark:text-cyan-400 shrink-0" />

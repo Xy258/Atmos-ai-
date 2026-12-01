@@ -7,16 +7,16 @@ export interface CloudCoverMiniMeterProps {
 
 export function CloudCoverMiniMeter({ cloudCoverPercent = 30 }: CloudCoverMiniMeterProps) {
   const cloudInfo = React.useMemo(() => {
-    if (cloudCoverPercent >= 80) return { label: 'Overcast', desc: 'Thick stratiform cloud layer', icon: CloudRain, color: 'text-slate-300' };
-    if (cloudCoverPercent >= 50) return { label: 'Mostly cloudy', desc: 'Substantial cloud clusters', icon: Cloud, color: 'text-sky-300' };
-    if (cloudCoverPercent >= 20) return { label: 'Partly cloudy', desc: 'Scattered cumulus clouds', icon: Cloud, color: 'text-sky-400' };
-    return { label: 'Clear sky', desc: 'Unobstructed solar path', icon: Sun, color: 'text-amber-400' };
+    if (cloudCoverPercent >= 80) return { label: 'Overcast', desc: 'Thick stratiform cloud layer', icon: CloudRain, color: 'text-slate-600 dark:text-slate-300' };
+    if (cloudCoverPercent >= 50) return { label: 'Mostly cloudy', desc: 'Substantial cloud clusters', icon: Cloud, color: 'text-sky-700 dark:text-sky-300' };
+    if (cloudCoverPercent >= 20) return { label: 'Partly cloudy', desc: 'Scattered cumulus clouds', icon: Cloud, color: 'text-sky-600 dark:text-sky-400' };
+    return { label: 'Clear sky', desc: 'Unobstructed solar path', icon: Sun, color: 'text-amber-600 dark:text-amber-400' };
   }, [cloudCoverPercent]);
 
   const Icon = cloudInfo.icon;
 
   return (
-    <div className="w-full mt-3 pt-2 border-t border-slate-900/10 dark:border-white/10 flex flex-col justify-between flex-1 select-none min-w-0 max-w-full overflow-hidden">
+    <div className="w-full mt-3 pt-2 border-t border-slate-900/10 dark:border-white/10 flex flex-col justify-between flex-1 select-none min-w-0 max-w-full overflow-hidden tabular-nums">
       <div className="flex items-center justify-between flex-wrap gap-x-1.5 gap-y-0.5 text-[clamp(9px,2.2vw,10.5px)] font-mono mb-1.5 min-w-0">
         <span className="flex items-center gap-1 text-muted-foreground min-w-0">
           <Icon className={`w-[clamp(11px,2.4vw,13px)] h-[clamp(11px,2.4vw,13px)] ${cloudInfo.color} shrink-0`} />

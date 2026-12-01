@@ -13,6 +13,7 @@ import {
   Timer,
   Sliders,
 } from 'lucide-react';
+import { convertWind } from '@/lib/weatherUtils';
 import {
   soundscapeEngine,
   getSoundscapeForWeather,
@@ -412,11 +413,14 @@ export function AtmosphericSoundscapeSettings({
   weatherCode,
   isDay = true,
   windSpeedKmh = 12,
+  windUnit = 'km/h',
 }: {
   weatherCode: number;
   isDay?: boolean;
   windSpeedKmh?: number;
+  windUnit?: 'km/h' | 'mph' | 'm/s' | 'kn';
 }) {
+  const formattedWind = convertWind(windSpeedKmh, windUnit);
   const {
     isEnabled,
     setIsEnabled,
@@ -591,16 +595,16 @@ export function AtmosphericSoundscapeSettings({
             <span>{activeLabel}</span>
             {isEnabled && (
               <div className="flex items-end gap-0.5 h-3.5 ml-1" aria-hidden="true">
-                <span className="w-0.5 bg-amber-400 rounded-full animate-pulse h-2" style={{ animationDuration: '0.6s' }} />
-                <span className="w-0.5 bg-amber-400 rounded-full animate-pulse h-3.5" style={{ animationDuration: '0.8s' }} />
-                <span className="w-0.5 bg-amber-400 rounded-full animate-pulse h-1.5" style={{ animationDuration: '0.7s' }} />
+                <span className="w-0.5 bg-amber-500 dark:bg-amber-400 rounded-full h-2" />
+                <span className="w-0.5 bg-amber-500 dark:bg-amber-400 rounded-full h-3.5" />
+                <span className="w-0.5 bg-amber-500 dark:bg-amber-400 rounded-full h-1.5" />
               </div>
             )}
           </div>
 
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-1 tabular-nums">
             {preset === 'auto'
-              ? `${dynamicWeatherSound.subLabel} · Code ${weatherCode} · Wind ${Math.round(windSpeedKmh)} km/h`
+              ? `${dynamicWeatherSound.subLabel} · Code ${weatherCode} · Wind ${formattedWind.value} ${formattedWind.unit}`
               : 'Manual ambient preset active · Switch back to Auto Weather Sync anytime.'}
           </p>
         </div>

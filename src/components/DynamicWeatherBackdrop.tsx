@@ -438,18 +438,18 @@ export function DynamicWeatherBackdrop({
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           <svg className="absolute inset-0 w-full h-full opacity-65" xmlns="http://www.w3.org/2000/svg">
             <g fill="#ffffff">
-              <circle cx="10%" cy="12%" r="1.2" className="animate-pulse" style={{ animationDuration: '3.2s' }} />
-              <circle cx="24%" cy="7%" r="1" className="animate-pulse" style={{ animationDuration: '4.5s', animationDelay: '1s' }} />
-              <circle cx="42%" cy="20%" r="1.4" className="animate-pulse" style={{ animationDuration: '2.8s', animationDelay: '0.4s' }} />
-              <circle cx="64%" cy="11%" r="1.1" className="animate-pulse" style={{ animationDuration: '3.9s', animationDelay: '1.8s' }} />
-              <circle cx="81%" cy="17%" r="1.5" className="animate-pulse" style={{ animationDuration: '3.1s', animationDelay: '0.7s' }} />
-              <circle cx="91%" cy="29%" r="1" className="animate-pulse" style={{ animationDuration: '5.0s', animationDelay: '2.2s' }} />
-              <circle cx="17%" cy="38%" r="1" className="animate-pulse" style={{ animationDuration: '4.1s', animationDelay: '1.2s' }} />
-              <circle cx="34%" cy="48%" r="1.3" className="animate-pulse" style={{ animationDuration: '3.6s', animationDelay: '2.5s' }} />
-              <circle cx="74%" cy="42%" r="1" className="animate-pulse" style={{ animationDuration: '4.8s', animationDelay: '0.9s' }} />
-              <circle cx="88%" cy="56%" r="1.2" className="animate-pulse" style={{ animationDuration: '3.4s', animationDelay: '1.5s' }} />
-              <circle cx="15%" cy="72%" r="0.9" className="animate-pulse" style={{ animationDuration: '4.2s', animationDelay: '0.3s' }} />
-              <circle cx="58%" cy="68%" r="1.4" className="animate-pulse" style={{ animationDuration: '3.8s', animationDelay: '1.7s' }} />
+              <circle cx="10%" cy="12%" r="1.2" className="motion-safe:animate-pulse" style={{ animationDuration: '3.2s' }} />
+              <circle cx="24%" cy="7%" r="1" className="motion-safe:animate-pulse" style={{ animationDuration: '4.5s', animationDelay: '1s' }} />
+              <circle cx="42%" cy="20%" r="1.4" className="motion-safe:animate-pulse" style={{ animationDuration: '2.8s', animationDelay: '0.4s' }} />
+              <circle cx="64%" cy="11%" r="1.1" className="motion-safe:animate-pulse" style={{ animationDuration: '3.9s', animationDelay: '1.8s' }} />
+              <circle cx="81%" cy="17%" r="1.5" className="motion-safe:animate-pulse" style={{ animationDuration: '3.1s', animationDelay: '0.7s' }} />
+              <circle cx="91%" cy="29%" r="1" className="motion-safe:animate-pulse" style={{ animationDuration: '5.0s', animationDelay: '2.2s' }} />
+              <circle cx="17%" cy="38%" r="1" className="motion-safe:animate-pulse" style={{ animationDuration: '4.1s', animationDelay: '1.2s' }} />
+              <circle cx="34%" cy="48%" r="1.3" className="motion-safe:animate-pulse" style={{ animationDuration: '3.6s', animationDelay: '2.5s' }} />
+              <circle cx="74%" cy="42%" r="1" className="motion-safe:animate-pulse" style={{ animationDuration: '4.8s', animationDelay: '0.9s' }} />
+              <circle cx="88%" cy="56%" r="1.2" className="motion-safe:animate-pulse" style={{ animationDuration: '3.4s', animationDelay: '1.5s' }} />
+              <circle cx="15%" cy="72%" r="0.9" className="motion-safe:animate-pulse" style={{ animationDuration: '4.2s', animationDelay: '0.3s' }} />
+              <circle cx="58%" cy="68%" r="1.4" className="motion-safe:animate-pulse" style={{ animationDuration: '3.8s', animationDelay: '1.7s' }} />
             </g>
           </svg>
 
@@ -561,7 +561,12 @@ export function DynamicWeatherBackdrop({
       </div>
 
       {/* 8. Gentle liquid vignette for foreground glass contrast */}
-      <div className="absolute inset-0 bg-radial-gradient from-transparent via-transparent to-black/20 pointer-events-none z-[1]" />
+      <div
+        className="absolute inset-0 pointer-events-none z-[1]"
+        style={{
+          background: 'radial-gradient(circle at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.2) 100%)',
+        }}
+      />
     </div>
   );
 }

@@ -116,25 +116,29 @@ interface SearchGeoResult {
 
 const TONE_STYLES: Record<
   WaterQualityResponse['statusTone'],
-  { color: string; bg: string; border: string }
+  { color: string; textClass: string; bg: string; border: string }
 > = {
   good: {
     color: '#10b981',
+    textClass: 'text-emerald-700 dark:text-emerald-400',
     bg: 'rgba(16, 185, 129, 0.14)',
     border: 'rgba(16, 185, 129, 0.45)',
   },
   moderate: {
     color: '#06b6d4',
+    textClass: 'text-cyan-700 dark:text-cyan-400',
     bg: 'rgba(6, 182, 212, 0.14)',
     border: 'rgba(6, 182, 212, 0.45)',
   },
   warning: {
     color: '#f59e0b',
+    textClass: 'text-amber-700 dark:text-amber-400',
     bg: 'rgba(245, 158, 11, 0.14)',
     border: 'rgba(245, 158, 11, 0.45)',
   },
   alert: {
     color: '#ef4444',
+    textClass: 'text-red-600 dark:text-red-400',
     bg: 'rgba(239, 68, 68, 0.14)',
     border: 'rgba(239, 68, 68, 0.45)',
   },
@@ -489,7 +493,7 @@ export function WaterQualityPanel({
 
       {/* Loading State */}
       {loading && !data && (
-        <section className="rounded-[18px] border border-[var(--liquid-glass-border)] bg-[var(--liquid-glass-bg)] p-6 space-y-4 animate-pulse">
+        <section className="rounded-[18px] border border-[var(--liquid-glass-border)] bg-[var(--liquid-glass-bg)] p-6 space-y-4 motion-safe:animate-pulse">
           <div className="flex items-center gap-4">
             <div className="w-20 h-20 rounded-full bg-muted/60 shrink-0" />
             <div className="space-y-2.5 flex-1">
@@ -549,8 +553,7 @@ export function WaterQualityPanel({
               >
                 <div className="aqi-hero-dial-inner">
                   <div
-                    className="aqi-dial-number font-mono tabular-nums"
-                    style={{ color: toneStyle.color }}
+                    className={`aqi-dial-number font-mono tabular-nums ${toneStyle.textClass}`}
                   >
                     {data.overallScore}
                   </div>
@@ -561,8 +564,7 @@ export function WaterQualityPanel({
               <div className="aqi-hero-info">
                 <div className="flex items-center gap-2 text-xs font-mono flex-wrap">
                   <span
-                    className="inline-flex items-center gap-1.5 font-semibold"
-                    style={{ color: toneStyle.color }}
+                    className={`inline-flex items-center gap-1.5 font-semibold ${toneStyle.textClass}`}
                   >
                     {data.statusTone === 'good' || data.statusTone === 'moderate' ? (
                       <CheckCircle2 size={13} />
@@ -929,10 +931,10 @@ export function WaterQualityPanel({
                   <span
                     className={`font-mono font-semibold ${
                       data.watershed.acidDepositionRisk === 'Elevated'
-                        ? 'text-red-500'
+                        ? 'text-red-600 dark:text-red-400'
                         : data.watershed.acidDepositionRisk === 'Moderate'
-                        ? 'text-amber-500'
-                        : 'text-emerald-500'
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-emerald-700 dark:text-emerald-400'
                     }`}
                   >
                     {data.watershed.acidDepositionRisk} Risk

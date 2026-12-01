@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import * as d3 from 'd3';
 import { Compass, Wind, Zap } from 'lucide-react';
 
@@ -92,6 +92,7 @@ export function WindRoseVisualization({
   startIndex = 0,
 }: WindRoseVisualizationProps) {
   const [hoveredSector, setHoveredSector] = useState<SectorInfo | null>(null);
+  const svgUid = useId().replace(/:/g, '');
 
   // Normalize current direction [0, 360)
   const normDeg = ((direction % 360) + 360) % 360;
@@ -221,7 +222,7 @@ export function WindRoseVisualization({
 
   return (
     <div
-      className="wind-rose-container"
+      className="wind-rose-container tabular-nums"
       style={{
         marginTop: '10px',
         paddingTop: '8px',
@@ -289,11 +290,11 @@ export function WindRoseVisualization({
           >
             <defs>
               {/* Radial glow for active wind vector */}
-              <radialGradient id="activePetalGlow" cx="50%" cy="50%" r="50%">
+              <radialGradient id={`activePetalGlow-${svgUid}`} cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.7" />
                 <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.1" />
               </radialGradient>
-              <filter id="windDropGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <filter id={`windDropGlow-${svgUid}`} x="-20%" y="-20%" width="140%" height="140%">
                 <feDropShadow dx="0" dy="0" stdDeviation="1.5" floodColor="#0ea5e9" floodOpacity="0.6" />
               </filter>
             </defs>
@@ -346,7 +347,7 @@ export function WindRoseVisualization({
                   style={{
                     cursor: 'pointer',
                     transition: 'all 0.2s ease',
-                    filter: sec.isActive ? 'url(#windDropGlow)' : undefined,
+                    filter: sec.isActive ? `url(#windDropGlow-${svgUid})` : undefined,
                   }}
                   onMouseEnter={() => setHoveredSector(sec)}
                   onMouseLeave={() => setHoveredSector(null)}
@@ -448,9 +449,9 @@ export function WindRoseVisualization({
                 left: '50%',
                 top: '-24px',
                 transform: 'translateX(-50%)',
-                background: 'hsl(var(--sidebar))',
-                color: 'hsl(var(--sidebar-foreground))',
-                border: '1px solid hsl(var(--sidebar-border))',
+                background: 'hsl(var(--popover))',
+                color: 'hsl(var(--popover-foreground))',
+                border: '1px solid hsl(var(--popover-border))',
                 borderRadius: '4px',
                 padding: '2px 6px',
                 fontSize: '8.5px',
@@ -527,14 +528,7 @@ export function WindRoseVisualization({
             }}
           >
             {typeof gusts === 'number' && gusts > speed ? (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '3px',
-                  color: '#f59e0b',
-                }}
-              >
+              <span className="inline-flex items-center gap-[3px] text-amber-600 dark:text-amber-400">
                 <Zap size={9} />
                 <span>Gusts {formatWindSpeed(gusts, unit)}</span>
               </span>

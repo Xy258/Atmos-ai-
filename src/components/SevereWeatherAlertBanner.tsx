@@ -363,15 +363,6 @@ export function SevereWeatherAlertBanner({
                     color: isWarning ? '#fda4af' : '#fde68a',
                   }}
                 >
-                  <span
-                    style={{
-                      width: '6px',
-                      height: '6px',
-                      borderRadius: '50%',
-                      background: isWarning ? '#f43f5e' : '#f59e0b',
-                      boxShadow: isWarning ? '0 0 8px #f43f5e' : '0 0 8px #f59e0b',
-                    }}
-                  />
                   {alert.event}
                 </span>
 
@@ -411,7 +402,8 @@ export function SevereWeatherAlertBanner({
                   gap: '12px',
                   fontSize: '10px',
                   fontFamily: 'var(--app-font-mono)',
-                  color: 'rgba(255, 255, 255, 0.65)',
+                  fontVariantNumeric: 'tabular-nums',
+                  color: 'rgba(255, 255, 255, 0.72)',
                 }}
               >
                 {alert.expiresAt && (
@@ -439,7 +431,8 @@ export function SevereWeatherAlertBanner({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                padding: '6px 10px',
+                padding: '7px 12px',
+                minHeight: '36px',
                 borderRadius: '8px',
                 background: 'rgba(255, 255, 255, 0.12)',
                 border: '1px solid rgba(255, 255, 255, 0.2)',
@@ -463,12 +456,12 @@ export function SevereWeatherAlertBanner({
                 onDismiss?.();
               }}
               style={{
-                width: '28px',
-                height: '28px',
+                width: '36px',
+                height: '36px',
                 borderRadius: '8px',
                 background: 'rgba(255, 255, 255, 0.08)',
                 border: '1px solid rgba(255, 255, 255, 0.16)',
-                color: 'rgba(255, 255, 255, 0.75)',
+                color: 'rgba(255, 255, 255, 0.78)',
                 display: 'grid',
                 placeItems: 'center',
                 cursor: 'pointer',

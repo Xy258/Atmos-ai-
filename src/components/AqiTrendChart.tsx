@@ -259,7 +259,7 @@ export function AqiTrendChart({
 
   return (
     <div
-      className="aqi-trend-card rounded-2xl p-4 sm:p-6 bg-card border border-border shadow-sm text-card-foreground animate-rise outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus:border-border select-none"
+      className="aqi-trend-card rounded-2xl p-4 sm:p-6 bg-card border border-border shadow-sm text-card-foreground animate-rise outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus:border-border select-none tabular-nums"
       data-testid="container-aqi-trend-chart"
       style={{ outline: 'none', WebkitTapHighlightColor: 'transparent' }}
     >
@@ -278,11 +278,11 @@ export function AqiTrendChart({
           </p>
         </div>
 
-        {/* Dynamic Quick Alert Pill */}
+        {/* Dynamic Quick Alert Badge */}
         <div className="flex items-center gap-2">
           {spikeDetected ? (
             <div
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30"
               data-testid="badge-aqi-spike-detected"
             >
               <AlertTriangle size={13} />
@@ -290,7 +290,7 @@ export function AqiTrendChart({
             </div>
           ) : improvementDetected ? (
             <div
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
               data-testid="badge-aqi-improvement-detected"
             >
               <TrendingDown size={13} />
@@ -298,7 +298,7 @@ export function AqiTrendChart({
             </div>
           ) : (
             <div
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-400 border border-sky-500/30"
               data-testid="badge-aqi-steady"
             >
               <Sparkles size={13} />
@@ -319,7 +319,7 @@ export function AqiTrendChart({
           <div className="flex items-baseline gap-2 mt-1">
             <span
               className="text-xl font-bold font-mono"
-              style={{ color: peakPoint.details.color }}
+              style={{ color: peakPoint.details.textColor }}
             >
               {peakPoint.aqi} AQI
             </span>
@@ -339,7 +339,7 @@ export function AqiTrendChart({
           <div className="flex items-baseline gap-2 mt-1">
             <span
               className="text-xl font-bold font-mono"
-              style={{ color: lowestPoint.details.color }}
+              style={{ color: lowestPoint.details.textColor }}
             >
               {lowestPoint.aqi} AQI
             </span>

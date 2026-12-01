@@ -18,14 +18,14 @@ export function VisibilityClarityMini({
 
   // Optical clarity assessment
   const clarityStatus = React.useMemo(() => {
-    if (visibilityKm >= 10) return { label: 'Crystal Clear', color: 'text-emerald-400', barPos: 95, desc: 'Full horizon optical range' };
-    if (visibilityKm >= 5) return { label: 'Good Clarity', color: 'text-sky-400', barPos: 68, desc: 'Distant features visible' };
-    if (visibilityKm >= 2) return { label: 'Moderate Haze', color: 'text-amber-400', barPos: 38, desc: 'Atmospheric particles present' };
-    return { label: 'Dense Fog / Mist', color: 'text-rose-400', barPos: 15, desc: 'Severely restricted sightline' };
+    if (visibilityKm >= 10) return { label: 'Crystal Clear', color: 'text-emerald-600 dark:text-emerald-400', barPos: 95, desc: 'Full horizon optical range' };
+    if (visibilityKm >= 5) return { label: 'Good Clarity', color: 'text-sky-600 dark:text-sky-400', barPos: 68, desc: 'Distant features visible' };
+    if (visibilityKm >= 2) return { label: 'Moderate Haze', color: 'text-amber-600 dark:text-amber-400', barPos: 38, desc: 'Atmospheric particles present' };
+    return { label: 'Dense Fog / Mist', color: 'text-rose-600 dark:text-rose-400', barPos: 15, desc: 'Severely restricted sightline' };
   }, [visibilityKm]);
 
   return (
-    <div className="w-full mt-3 pt-2 border-t border-slate-900/10 dark:border-white/10 flex flex-col justify-between flex-1 select-none min-w-0 max-w-full overflow-hidden">
+    <div className="w-full mt-3 pt-2 border-t border-slate-900/10 dark:border-white/10 flex flex-col justify-between flex-1 select-none min-w-0 max-w-full overflow-hidden tabular-nums">
       <div className="flex items-center justify-between flex-wrap gap-x-1.5 gap-y-0.5 text-[clamp(9px,2.2vw,10.5px)] font-mono mb-1.5 min-w-0">
         <span className="flex items-center gap-1 text-muted-foreground min-w-0">
           <Eye className="w-[clamp(11px,2.4vw,13px)] h-[clamp(11px,2.4vw,13px)] text-sky-500 dark:text-sky-400 shrink-0" />

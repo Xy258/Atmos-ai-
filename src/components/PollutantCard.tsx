@@ -52,33 +52,18 @@ export function PollutantCard({ item }: PollutantCardProps) {
           </div>
 
           <span
-            className="pollutant-badge text-xs font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1.5 shrink-0"
+            className="pollutant-badge text-xs font-semibold px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0"
             style={{
               color: item.statusColor,
-              backgroundColor: `${item.statusColor}1f`,
-              border: `1px solid ${item.statusColor}40`,
+              backgroundColor: `${item.statusColor}1a`,
+              border: `1px solid ${item.statusColor}38`,
             }}
           >
-            {isElevated && (
-              <motion.span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ backgroundColor: item.statusColor }}
-                animate={{
-                  opacity: [0.35, 1, 0.35],
-                  scale: [0.8, 1.3, 0.8],
-                }}
-                transition={{
-                  duration: 2.2,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                }}
-              />
-            )}
             {item.status}
           </span>
         </div>
 
-        <div className="pollutant-value-row mt-3 flex items-baseline gap-1.5">
+        <div className="pollutant-value-row mt-3 flex items-baseline gap-1.5 tabular-nums">
           <span className="pollutant-num text-2xl font-bold font-mono text-foreground">
             {item.value}
           </span>
@@ -91,23 +76,6 @@ export function PollutantCard({ item }: PollutantCardProps) {
         </div>
 
         <div className="pollutant-progress-track mt-2.5 h-1.5 rounded-full bg-muted overflow-hidden relative">
-          {isElevated && (
-            <motion.div
-              className="absolute inset-y-0 left-0 rounded-full pointer-events-none blur-[2px]"
-              style={{
-                width: `${item.progress}%`,
-                backgroundColor: item.statusColor,
-              }}
-              animate={{
-                opacity: [0.3, 0.8, 0.3],
-              }}
-              transition={{
-                duration: 2.2,
-                repeat: Infinity,
-                ease: 'easeInOut',
-              }}
-            />
-          )}
           <motion.div
             className="pollutant-progress-fill relative h-full rounded-full"
             style={{
@@ -116,23 +84,11 @@ export function PollutantCard({ item }: PollutantCardProps) {
             initial={{ width: 0 }}
             animate={{
               width: `${item.progress}%`,
-              opacity: isElevated ? [0.8, 1, 0.8] : 1,
-              boxShadow: isElevated
-                ? [
-                    `0 0 2px ${item.statusColor}40`,
-                    `0 0 10px ${item.statusColor}cc, 0 0 3px ${item.statusColor}`,
-                    `0 0 2px ${item.statusColor}40`,
-                  ]
-                : 'none',
+              opacity: 1,
             }}
             transition={{
               width: { duration: 0.7, ease: 'easeOut' },
-              opacity: isElevated
-                ? { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
-                : { duration: 0.3 },
-              boxShadow: isElevated
-                ? { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
-                : { duration: 0.3 },
+              opacity: { duration: 0.3 },
             }}
           />
         </div>

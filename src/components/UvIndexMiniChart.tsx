@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { ShieldCheck, SunMedium, AlertTriangle } from 'lucide-react';
 
 interface UvIndexMiniChartProps {
@@ -10,6 +10,14 @@ interface UvIndexMiniChartProps {
 }
 
 function formatHour(isoString: string, timezone: string, timeFormat: '12h' | '24h'): string {
+  const match = isoString.match(/T(\d{2}):(\d{2})/);
+  if (match) {
+    const hour = Number(match[1]);
+    if (timeFormat === '24h') return `${String(hour).padStart(2, '0')}:00`;
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const h12 = hour % 12 || 12;
+    return `${h12} ${ampm}`;
+  }
   try {
     const d = new Date(isoString);
     return d.toLocaleTimeString('en-US', {
@@ -19,11 +27,7 @@ function formatHour(isoString: string, timezone: string, timeFormat: '12h' | '24
       timeZone: timezone,
     });
   } catch {
-    const hour = parseInt(isoString.slice(11, 13), 10);
-    if (timeFormat === '24h') return `${hour}:00`;
-    const ampm = hour >= 12 ? 'PM' : 'AM';
-    const h12 = hour % 12 || 12;
-    return `${h12} ${ampm}`;
+    return isoString;
   }
 }
 
@@ -56,6 +60,7 @@ export function UvIndexMiniChart({
   timeFormat,
 }: UvIndexMiniChartProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const gradId = useId().replace(/:/g, '');
 
   if (!hourlyTimes || hourlyTimes.length === 0 || hourlyUv.length === 0) {
     return null;
@@ -138,7 +143,7 @@ export function UvIndexMiniChart({
 
   return (
     <div
-      className="uv-mini-chart-wrap"
+      className="uv-mini-chart-wrap tabular-nums"
       style={{
         marginTop: '10px',
         paddingTop: '8px',
@@ -201,7 +206,7 @@ export function UvIndexMiniChart({
           }}
         >
           <defs>
-            <linearGradient id="uvChartAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={`uvChartAreaGrad-${gradId}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={themeColor} stopOpacity="0.3" />
               <stop offset="100%" stopColor={themeColor} stopOpacity="0.02" />
             </linearGradient>
@@ -220,7 +225,7 @@ export function UvIndexMiniChart({
           />
 
           {/* Gradient area */}
-          <path d={areaD} fill="url(#uvChartAreaGrad)" />
+          <path d={areaD} fill={`url(#uvChartAreaGrad-${gradId})`} />
 
           {/* Curve stroke */}
           <path
@@ -293,9 +298,9 @@ export function UvIndexMiniChart({
               left: `${(hoveredPoint.x / svgWidth) * 100}%`,
               top: '-18px',
               transform: 'translateX(-50%)',
-              background: 'hsl(var(--sidebar))',
-              color: 'hsl(var(--sidebar-foreground))',
-              border: '1px solid hsl(var(--sidebar-border))',
+              background: 'hsl(var(--popover))',
+              color: 'hsl(var(--popover-foreground))',
+              border: '1px solid hsl(var(--popover-border))',
               borderRadius: '4px',
               padding: '1px 5px',
               fontSize: '8.5px',

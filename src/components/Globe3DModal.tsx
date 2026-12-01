@@ -26,6 +26,7 @@ import {
 import type { Location, Forecast, AirQuality } from '../App';
 import { getAqiDetails } from '../App';
 import { cleanCityOrVillageName, cleanCountryName } from '@/lib/locationUtils';
+import { convertTemp, convertWind, formatPrecipDisplay } from '@/lib/weatherUtils';
 
 export type AtmosphericLayer = 'none' | 'clouds' | 'temperature' | 'wind' | 'precipitation';
 export type GlobeMapMode = 'satellite' | 'night';
@@ -34,6 +35,9 @@ interface Globe3DModalProps {
   location: Location;
   forecast: Forecast;
   airQuality?: AirQuality | null;
+  tempUnit?: 'C' | 'F';
+  windUnit?: 'km/h' | 'mph' | 'm/s' | 'kn';
+  precipUnit?: 'mm' | 'in';
   onClose: () => void;
 }
 
@@ -580,6 +584,9 @@ export function Globe3DModal({
   location,
   forecast,
   airQuality,
+  tempUnit = 'C',
+  windUnit = 'km/h',
+  precipUnit = 'mm',
   onClose,
 }: Globe3DModalProps) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -623,7 +630,7 @@ export function Globe3DModal({
     procedural?: THREE.Texture;
   }>({});
 
-  // Dynamic state sync refs for animation loop (prevents scene re-creation!)
+  // Dynamic state sync refs for animation loop (prevents scene/canvas re-creation)
   const showWindStreamsRef = useRef(showWindStreams);
   showWindStreamsRef.current = showWindStreams;
   const isAutoRotatingRef = useRef(isAutoRotating);
@@ -636,11 +643,24 @@ export function Globe3DModal({
   showBordersRef.current = showBorders;
   const mapModeRef = useRef(mapMode);
   mapModeRef.current = mapMode;
+  const zoomScaleRef = useRef(zoomScale);
+  zoomScaleRef.current = zoomScale;
+  const geoJsonDataRef = useRef(geoJsonData);
+  geoJsonDataRef.current = geoJsonData;
+  const tempUnitRef = useRef(tempUnit);
+  tempUnitRef.current = tempUnit;
 
   const cloudCover = forecast.current.cloud_cover ?? 35;
   const currentTemp = forecast.current.temperature_2m ?? 20;
+  const currentTempRef = useRef(currentTemp);
+  currentTempRef.current = currentTemp;
   const windSpeedKmh = forecast.current.wind_speed_10m ?? 12;
   const precipitationMm = forecast.current.precipitation ?? 0;
+  const displayTemp = Math.round(convertTemp(currentTemp, tempUnit));
+  const displayFeels = Math.round(convertTemp(forecast.current.apparent_temperature ?? currentTemp, tempUnit));
+  const windInfo = convertWind(windSpeedKmh, windUnit);
+  const gustInfo = forecast.current.wind_gusts_10m ? convertWind(forecast.current.wind_gusts_10m, windUnit) : null;
+  const precipDisplay = precipitationMm > 0 ? formatPrecipDisplay(precipitationMm, precipUnit) : '';
   const weatherDesc = getWeatherDescription(forecast.current.weather_code ?? 0);
   const aqiInfo = airQuality?.current?.us_aqi != null ? getAqiDetails(airQuality.current.us_aqi) : null;
 
@@ -1219,20 +1239,20 @@ export function Globe3DModal({
       waterTexture.dispose();
       proceduralTexture.dispose();
       bordersGeo.dispose();
+      bordersMat.map?.dispose();
       bordersMat.dispose();
-      bordersTexture.dispose();
       tempGeo.dispose();
+      tempMat.map?.dispose();
       tempMat.dispose();
-      tempTexture.dispose();
       precipGeo.dispose();
+      precipMat.map?.dispose();
       precipMat.dispose();
-      precipTexture.dispose();
       windGeo.dispose();
+      windMat.map?.dispose();
       windMat.dispose();
-      windTexture.dispose();
       cloudGeo.dispose();
+      cloudMat.map?.dispose();
       cloudMat.dispose();
-      cloudTexture.dispose();
       streamGeo.dispose();
       streamMat.dispose();
       atmoGeo.dispose();
@@ -1338,12 +1358,21 @@ export function Globe3DModal({
     mat.opacity = showWindStreams ? 0.85 : 0;
   }, [showWindStreams, use2DFallback]);
 
-  // Update WebGL borders visibility
+  // Update WebGL borders visibility and refresh borders texture when GeoJSON loads
   useEffect(() => {
     if (use2DFallback || !bordersMeshRef.current) return;
     const mat = bordersMeshRef.current.material as THREE.MeshBasicMaterial;
     mat.visible = showBorders;
   }, [showBorders, use2DFallback]);
+
+  useEffect(() => {
+    if (use2DFallback || !bordersMeshRef.current || !geoJsonData) return;
+    const mat = bordersMeshRef.current.material as THREE.MeshBasicMaterial;
+    const prevMap = mat.map;
+    mat.map = createCountryBordersTexture(geoJsonData);
+    mat.needsUpdate = true;
+    prevMap?.dispose();
+  }, [geoJsonData, use2DFallback]);
 
   // ==========================================================================
   // 2D HIGH-FIDELITY INTERACTIVE ORTHOGRAPHIC CANVAS GLOBE (100% Reliable)
@@ -1414,7 +1443,7 @@ export function Globe3DModal({
       const rotY = currentRotationRef.current.y;
       const cx = width / 2;
       const cy = height / 2;
-      const baseRadius = Math.min(width, height) * 0.34 * zoomScale;
+      const baseRadius = Math.min(width, height) * 0.34 * zoomScaleRef.current;
 
       // Outer Atmospheric Rim Glow
       const glowGrad = ctx.createRadialGradient(cx, cy, baseRadius * 0.95, cx, cy, baseRadius * 1.14);
@@ -1472,13 +1501,14 @@ export function Globe3DModal({
       }
 
       // Draw Land & Country Borders from GeoJSON
-      if (geoJsonData && Array.isArray(geoJsonData.features)) {
+      const curGeoJson = geoJsonDataRef.current;
+      if (curGeoJson && Array.isArray(curGeoJson.features)) {
         const isNight = mapModeRef.current === 'night';
         const landFill = isNight ? '#0a1626' : '#22543d';
         const landArid = isNight ? '#121e2e' : '#6b5434';
         const borderStroke = isNight ? 'rgba(250, 204, 21, 0.55)' : 'rgba(224, 242, 254, 0.65)';
 
-        geoJsonData.features.forEach((feature: any) => {
+        curGeoJson.features.forEach((feature: any) => {
           const geom = feature.geometry;
           if (!geom) return;
 
@@ -1681,7 +1711,9 @@ export function Globe3DModal({
         ctx.shadowBlur = 0;
 
         // Small location callout pill
-        const tagText = `${cleanCityOrVillageName(location.name)} · ${Math.round(currentTemp)}°C`;
+        const unitLabel = tempUnitRef.current;
+        const formattedPinTemp = Math.round(convertTemp(currentTempRef.current, unitLabel));
+        const tagText = `${cleanCityOrVillageName(location.name)} · ${formattedPinTemp}°${unitLabel}`;
         ctx.font = 'bold 11px system-ui, sans-serif';
         const tagWidth = ctx.measureText(tagText).width + 16;
         const tagX = pinPt.x - tagWidth / 2;
@@ -1717,10 +1749,11 @@ export function Globe3DModal({
       const deltaY = clientY - previousPointerPosRef.current.y;
       previousPointerPosRef.current = { x: clientX, y: clientY };
 
-      targetRotationRef.current.y += deltaX * (0.005 / zoomScale);
+      const curZoom = zoomScaleRef.current || 1;
+      targetRotationRef.current.y += deltaX * (0.005 / curZoom);
       targetRotationRef.current.x = Math.max(
         -Math.PI / 2 + 0.1,
-        Math.min(Math.PI / 2 - 0.1, targetRotationRef.current.x + deltaY * (0.005 / zoomScale))
+        Math.min(Math.PI / 2 - 0.1, targetRotationRef.current.x + deltaY * (0.005 / curZoom))
       );
     };
 
@@ -1782,7 +1815,7 @@ export function Globe3DModal({
       window.removeEventListener('touchend', onTouchEnd);
       canvas.removeEventListener('wheel', onWheel);
     };
-  }, [use2DFallback, zoomScale, geoJsonData, location.latitude, location.longitude]);
+  }, [use2DFallback, location.latitude, location.longitude]);
 
   return (
     <div
@@ -1825,15 +1858,15 @@ export function Globe3DModal({
               <span className="text-xs font-bold text-white tracking-wide uppercase font-display">
                 {countryDisplayName}
               </span>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 font-semibold ml-0.5">
-                {Math.round(currentTemp)}°C
+              <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 font-semibold ml-0.5">
+                {displayTemp}°{tempUnit}
               </span>
             </div>
             <p className="text-[10.5px] text-slate-300 font-medium mt-0.5 flex items-center gap-1 leading-none">
               <MapPin size={10} className="text-amber-400 shrink-0" />
               <span className="truncate max-w-[140px] sm:max-w-none">{cleanCityOrVillageName(location.name)}</span>
               {location.admin1 && (
-                <span className="text-slate-400 hidden xs:inline">· {cleanCityOrVillageName(location.admin1)}</span>
+                <span className="text-slate-400 hidden sm:inline">· {cleanCityOrVillageName(location.admin1)}</span>
               )}
             </p>
           </div>
@@ -1961,8 +1994,8 @@ export function Globe3DModal({
             >
               <Thermometer size={13} className="text-amber-400 shrink-0" />
               <span>Thermal</span>
-              <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-amber-400/20 text-amber-200 hidden xs:inline">
-                {Math.round(currentTemp)}°C
+              <span className="text-[10px] font-mono tabular-nums px-1 py-0.2 rounded bg-amber-400/20 text-amber-200 hidden sm:inline">
+                {displayTemp}°{tempUnit}
               </span>
             </button>
 
@@ -1978,8 +2011,8 @@ export function Globe3DModal({
             >
               <Wind size={13} className="text-teal-400 shrink-0" />
               <span>Wind</span>
-              <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-teal-400/20 text-teal-200 hidden xs:inline">
-                {Math.round(windSpeedKmh)} km/h
+              <span className="text-[10px] font-mono tabular-nums px-1 py-0.2 rounded bg-teal-400/20 text-teal-200 hidden sm:inline">
+                {windInfo.value} {windInfo.unit}
               </span>
             </button>
 
@@ -1995,8 +2028,8 @@ export function Globe3DModal({
             >
               <Radar size={13} className="text-emerald-400 shrink-0" />
               <span>Radar</span>
-              <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-emerald-400/20 text-emerald-200 hidden xs:inline">
-                {precipitationMm > 0 ? `${precipitationMm} mm` : 'Dry'}
+              <span className="text-[10px] font-mono tabular-nums px-1 py-0.2 rounded bg-emerald-400/20 text-emerald-200 hidden sm:inline">
+                {precipDisplay || 'Dry'}
               </span>
             </button>
 
@@ -2012,7 +2045,7 @@ export function Globe3DModal({
             >
               <Cloud size={13} className="text-sky-400 shrink-0" />
               <span>Clouds</span>
-              <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-sky-400/20 text-sky-200 hidden xs:inline">
+              <span className="text-[10px] font-mono tabular-nums px-1 py-0.2 rounded bg-sky-400/20 text-sky-200 hidden sm:inline">
                 {cloudCover}%
               </span>
             </button>
@@ -2068,7 +2101,7 @@ export function Globe3DModal({
                   className="w-24 sm:w-36 accent-amber-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
                   aria-label="Layer opacity"
                 />
-                <span className="font-mono text-[10px] text-amber-300 w-8 text-right font-semibold">
+                <span className="font-mono tabular-nums text-[10px] text-amber-300 w-8 text-right font-semibold">
                   {Math.round(layerOpacity * 100)}%
                 </span>
               </div>
@@ -2077,19 +2110,19 @@ export function Globe3DModal({
         </div>
 
         {/* Collapsible Station Telemetry Drawer */}
-        <div className="pointer-events-auto w-full max-w-2xl rounded-2xl bg-slate-900/90 border border-slate-700/70 shadow-2xl backdrop-blur-xl overflow-hidden">
+        <div className="pointer-events-auto w-full max-w-2xl rounded-2xl bg-slate-900/90 border border-slate-700/70 shadow-2xl backdrop-blur-xl overflow-hidden tabular-nums">
           <button
             onClick={() => setIsStationCardCollapsed(!isStationCardCollapsed)}
             className="w-full flex items-center justify-between px-3.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white transition"
             aria-expanded={!isStationCardCollapsed}
           >
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
               <span className="font-semibold text-white uppercase text-[11px] tracking-wider font-display">
                 {cleanCityOrVillageName(location.name)} Telemetry
               </span>
               <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
-                {Math.round(currentTemp)}°C · AQI {airQuality?.current.us_aqi ?? '--'} · {Math.round(windSpeedKmh)} km/h · {cloudCover}% Cloud
+                {displayTemp}°{tempUnit} · AQI {airQuality?.current.us_aqi ?? '--'} · {windInfo.value} {windInfo.unit} · {cloudCover}% Cloud
               </span>
             </div>
             <div className="flex items-center gap-1 text-slate-400 text-[10.5px]">
@@ -2107,9 +2140,9 @@ export function Globe3DModal({
                   Thermal
                 </span>
                 <div className="text-xs font-bold text-white mt-0.5">
-                  {Math.round(currentTemp)}°C
+                  {displayTemp}°{tempUnit}
                   <span className="text-[9.5px] text-slate-400 font-normal ml-1">
-                    (Feels {Math.round(forecast.current.apparent_temperature)}°)
+                    (Feels {displayFeels}°)
                   </span>
                 </div>
                 <div className="text-[9.5px] text-slate-300 truncate mt-0.5">{weatherDesc.label}</div>
@@ -2143,11 +2176,11 @@ export function Globe3DModal({
                   Wind
                 </span>
                 <div className="text-xs font-bold text-white mt-0.5">
-                  {Math.round(windSpeedKmh)} km/h
+                  {windInfo.value} {windInfo.unit}
                 </div>
                 <div className="text-[9.5px] text-slate-300 mt-0.5 truncate">
                   Dir: {Math.round(forecast.current.wind_direction_10m)}°
-                  {forecast.current.wind_gusts_10m ? ` · Gusts ${Math.round(forecast.current.wind_gusts_10m)}` : ''}
+                  {gustInfo ? ` · Gusts ${gustInfo.value} ${gustInfo.unit}` : ''}
                 </div>
               </div>
 
@@ -2161,7 +2194,7 @@ export function Globe3DModal({
                   {cloudCover}% Cloud
                 </div>
                 <div className="text-[9.5px] text-slate-300 mt-0.5 truncate">
-                  {precipitationMm > 0 ? `Rain: ${precipitationMm} mm` : 'Zero rain'}
+                  {precipDisplay ? `Rain: ${precipDisplay}` : 'Zero rain'}
                 </div>
               </div>
             </div>
