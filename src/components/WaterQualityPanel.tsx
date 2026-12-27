@@ -430,6 +430,12 @@ export function WaterQualityPanel({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setSearchResults([]);
+                  (e.currentTarget as HTMLInputElement).blur();
+                }
+              }}
               placeholder="Inspect water quality for any city, town, lake, or watershed (e.g. San Francisco, London, Bengaluru)..."
               aria-label="Inspect water quality for another area"
               data-testid="input-search-water-area"
@@ -1070,18 +1076,27 @@ export function WaterQualityPanel({
               </p>
               {data.regionalReport.citations.length > 0 && (
                 <div className="pt-2 border-t border-border/60 flex flex-wrap gap-x-4 gap-y-2">
-                  {data.regionalReport.citations.map((cite) => (
-                    <a
-                      key={cite.url}
-                      href={cite.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs text-sky-600 dark:text-sky-400 hover:underline"
-                    >
-                      <span className="truncate max-w-[240px]">{cite.title}</span>
-                      <ExternalLink size={11} className="shrink-0" />
-                    </a>
-                  ))}
+                  {data.regionalReport.citations
+                    .filter((cite) => {
+                      try {
+                        const parsed = new URL(cite.url);
+                        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+                      } catch {
+                        return false;
+                      }
+                    })
+                    .map((cite) => (
+                      <a
+                        key={cite.url}
+                        href={cite.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs text-sky-600 dark:text-sky-400 hover:underline"
+                      >
+                        <span className="truncate max-w-[240px]">{cite.title}</span>
+                        <ExternalLink size={11} className="shrink-0" />
+                      </a>
+                    ))}
                 </div>
               )}
             </section>

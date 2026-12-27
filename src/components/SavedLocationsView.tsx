@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Plus, Search, Sun, Trash2, X } from 'lucide-react';
 import { cleanCityOrVillageName, cleanCountryName } from '@/lib/locationUtils';
 import { getJson, searchCombinedLocations } from '@/lib/weatherApi';
@@ -31,6 +32,7 @@ export function SavedLocationsView({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Location[]>([]);
+  const [activeResultIdx, setActiveResultIdx] = useState(-1);
   const [isSearching, setIsSearching] = useState(false);
   const searchWrapRef = useRef<HTMLDivElement>(null);
 
@@ -38,6 +40,7 @@ export function SavedLocationsView({
     const handleOutside = (e: MouseEvent) => {
       if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
         setSearchResults([]);
+        setActiveResultIdx(-1);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -45,6 +48,7 @@ export function SavedLocationsView({
   }, []);
 
   useEffect(() => {
+    setActiveResultIdx(-1);
     if (searchQuery.trim().length < 2) {
       setSearchResults([]);
       setIsSearching(false);
@@ -97,10 +101,28 @@ export function SavedLocationsView({
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
                   setSearchResults([]);
+                  setActiveResultIdx(-1);
+                  return;
+                }
+                if (searchResults.length === 0) return;
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setActiveResultIdx((i) => (i + 1) % searchResults.length);
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setActiveResultIdx((i) => (i <= 0 ? searchResults.length - 1 : i - 1));
+                } else if (e.key === 'Enter' && activeResultIdx >= 0 && searchResults[activeResultIdx]) {
+                  e.preventDefault();
+                  onAddLocation(searchResults[activeResultIdx]);
+                  setSearchQuery('');
+                  setSearchResults([]);
+                  setActiveResultIdx(-1);
                 }
               }}
               placeholder="Search world cities to add to your workspace..."
               aria-label="Search city to save"
+              aria-expanded={searchResults.length > 0}
+              aria-autocomplete="list"
             />
             {searchQuery.length > 0 && (
               <button
@@ -109,36 +131,51 @@ export function SavedLocationsView({
                 onClick={() => {
                   setSearchQuery('');
                   setSearchResults([]);
+                  setActiveResultIdx(-1);
                 }}
                 aria-label="Clear saved city search"
               >
                 <X size={14} />
               </button>
             )}
-            {searchResults.length > 0 && (
-              <div className="search-results" style={{ top: 50 }}>
-                {searchResults.map((item) => (
-                  <button
-                    className="search-result"
-                    key={item.id}
-                    onClick={() => {
-                      onAddLocation(item);
-                      setSearchQuery('');
-                      setSearchResults([]);
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span>{cleanCityOrVillageName(item.name)}</span>
-                      <Plus size={14} color="hsl(var(--primary))" />
-                    </div>
-                    <small>
-                      {item.admin1 ? `${cleanCityOrVillageName(item.admin1)}, ` : ''}
-                      {cleanCityOrVillageName(cleanCountryName(item.country))}
-                    </small>
-                  </button>
-                ))}
-              </div>
-            )}
+            <AnimatePresence>
+              {searchResults.length > 0 && (
+                <motion.div
+                  className="search-results"
+                  style={{ top: 50 }}
+                  role="listbox"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.14 }}
+                >
+                  {searchResults.map((item, idx) => (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={idx === activeResultIdx}
+                      className={`search-result ${idx === activeResultIdx ? 'keyboard-active' : ''}`}
+                      key={item.id}
+                      onClick={() => {
+                        onAddLocation(item);
+                        setSearchQuery('');
+                        setSearchResults([]);
+                        setActiveResultIdx(-1);
+                      }}
+                    >
+                      <div className="flex justify-between items-center">
+                        <span>{cleanCityOrVillageName(item.name)}</span>
+                        <Plus size={14} color="hsl(var(--primary))" />
+                      </div>
+                      <small>
+                        {item.admin1 ? `${cleanCityOrVillageName(item.admin1)}, ` : ''}
+                        {cleanCityOrVillageName(cleanCountryName(item.country))}
+                      </small>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
@@ -181,19 +218,22 @@ export function SavedLocationsView({
         </div>
       ) : (
         <div className="saved-grid">
-          {savedList.map((loc) => {
-            const isActive = isSameLocation(loc, activeLocation);
-            return (
-              <SavedCityCard
-                key={loc.id}
-                location={loc}
-                isActive={isActive}
-                onSelect={() => onSelectLocation(loc)}
-                onRemove={() => onRemoveLocation(loc.id, loc.name)}
-                settings={settings}
-              />
-            );
-          })}
+          <AnimatePresence initial={false}>
+            {savedList.map((loc, idx) => {
+              const isActive = isSameLocation(loc, activeLocation);
+              return (
+                <SavedCityCard
+                  key={loc.id}
+                  location={loc}
+                  index={idx}
+                  isActive={isActive}
+                  onSelect={() => onSelectLocation(loc)}
+                  onRemove={() => onRemoveLocation(loc.id, loc.name)}
+                  settings={settings}
+                />
+              );
+            })}
+          </AnimatePresence>
         </div>
       )}
     </div>
@@ -202,12 +242,14 @@ export function SavedLocationsView({
 
 function SavedCityCard({
   location,
+  index,
   isActive,
   onSelect,
   onRemove,
   settings,
 }: {
   location: Location;
+  index: number;
   isActive: boolean;
   onSelect: () => void;
   onRemove: () => void;
@@ -246,7 +288,12 @@ function SavedCityCard({
   const Icon = data ? weatherIcon(data.code, data.isDay) : Sun;
 
   return (
-    <div
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+      transition={{ duration: 0.24, delay: Math.min(index * 0.04, 0.2), ease: [0.16, 1, 0.3, 1] }}
       className={`saved-card ${isActive ? 'active-location' : ''}`}
       data-testid={`card-saved-city-${location.id}`}
       role="button"
@@ -306,6 +353,6 @@ function SavedCityCard({
           <span>Remove</span>
         </button>
       </div>
-    </div>
+    </motion.div>
   );
 }

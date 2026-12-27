@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import {
   Activity,
   CalendarDays,
@@ -9,6 +10,14 @@ import {
 import { cleanCityOrVillageName } from '@/lib/locationUtils';
 import { isSameLocation } from '@/lib/weatherUtils';
 import type { Location, TabType } from '@/types/weather';
+
+const NAV_ITEMS = [
+  { Icon: Sun, label: 'Today' },
+  { Icon: CalendarDays, label: 'Week' },
+  { Icon: Activity, label: 'Air Quality' },
+  { Icon: MapPin, label: 'Saved' },
+  { Icon: Settings2, label: 'Settings' },
+] as const;
 
 export function Sidebar({
   activeTab,
@@ -39,27 +48,30 @@ export function Sidebar({
       </div>
 
       <div className="side-label">Workspace</div>
-      <nav className="side-nav">
-        {(
-          [
-            { Icon: Sun, label: 'Today' },
-            { Icon: CalendarDays, label: 'Week' },
-            { Icon: Activity, label: 'Air Quality' },
-            { Icon: MapPin, label: 'Saved' },
-            { Icon: Settings2, label: 'Settings' },
-          ] as const
-        ).map(({ Icon, label }) => (
-          <button
-            type="button"
-            className={`${activeTab === label ? 'active' : ''} whitespace-nowrap`}
-            data-testid={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
-            key={label}
-            onClick={() => setActiveTab(label)}
-          >
-            <Icon size={17} />
-            <span>{label === 'Saved' ? 'Saved locations' : label}</span>
-          </button>
-        ))}
+      <nav className="side-nav" aria-label="Primary">
+        {NAV_ITEMS.map(({ Icon, label }) => {
+          const isActive = activeTab === label;
+          return (
+            <button
+              type="button"
+              className={`${isActive ? 'active' : ''} whitespace-nowrap`}
+              data-testid={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
+              key={label}
+              onClick={() => setActiveTab(label)}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="sidebarActiveIndicator"
+                  className="side-nav-active-pill"
+                  transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                />
+              )}
+              <Icon size={17} />
+              <span>{label === 'Saved' ? 'Saved locations' : label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       <div className="saved-locations">
@@ -68,10 +80,12 @@ export function Sidebar({
           const active = isSameLocation(location, item);
           return (
             <button
+              type="button"
               className={`saved-location ${active ? 'active' : ''}`}
               data-testid={`button-saved-${cleanCityOrVillageName(item.name).toLowerCase().replace(/\s+/g, '-')}`}
               key={item.id}
               onClick={() => pickLocation(item)}
+              aria-current={active ? 'location' : undefined}
             >
               <span>{cleanCityOrVillageName(item.name)}</span>
               <span>{active ? 'Active' : '→'}</span>
@@ -81,24 +95,27 @@ export function Sidebar({
       </div>
 
       <div className="sidebar-footer">
-        <span
-          className={`signal-dot ${
-            !isOnline
-              ? 'signal-dot-offline'
+        <div className="flex items-center">
+          <span
+            className={`signal-dot ${
+              !isOnline
+                ? 'signal-dot-offline'
+                : isViewingCached
+                ? 'signal-dot-cached'
+                : 'signal-dot-live'
+            }`}
+          />
+          <span>
+            {!isOnline
+              ? 'Offline · Cached mode'
               : isViewingCached
-              ? 'signal-dot-cached'
-              : 'signal-dot-live'
-          }`}
-        />
-        {!isOnline
-          ? 'Offline · Cached mode'
-          : isViewingCached
-          ? 'Viewing cached data'
-          : healthOk
-          ? 'Atmos systems online'
-          : 'Connected to sky'}
-        <br />
-        <span style={{ paddingLeft: 15 }}>Open-Meteo &amp; AI Briefings</span>
+              ? 'Viewing cached data'
+              : healthOk
+              ? 'Atmos systems online'
+              : 'Connected to sky'}
+          </span>
+        </div>
+        <div className="pl-[15px] opacity-80">Open-Meteo &amp; OpenWeather</div>
       </div>
     </aside>
   );
@@ -113,27 +130,30 @@ export function MobileBottomNav({
 }) {
   return (
     <nav className="mobile-nav" data-testid="mobile-bottom-navigation" aria-label="Mobile Navigation">
-      {(
-        [
-          { label: 'Today', Icon: Sun },
-          { label: 'Week', Icon: CalendarDays },
-          { label: 'Air Quality', Icon: Activity },
-          { label: 'Saved', Icon: MapPin },
-          { label: 'Settings', Icon: Settings2 },
-        ] as const
-      ).map(({ label, Icon }) => (
-        <button
-          type="button"
-          className={`${activeTab === label ? 'active' : ''} whitespace-nowrap`}
-          data-testid={`mobile-nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
-          key={label}
-          onClick={() => setActiveTab(label)}
-          aria-label={`Go to ${label} tab`}
-        >
-          <Icon size={19} />
-          <span>{label}</span>
-        </button>
-      ))}
+      {NAV_ITEMS.map(({ label, Icon }) => {
+        const isActive = activeTab === label;
+        return (
+          <button
+            type="button"
+            className={`${isActive ? 'active' : ''} whitespace-nowrap`}
+            data-testid={`mobile-nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
+            key={label}
+            onClick={() => setActiveTab(label)}
+            aria-label={`Go to ${label} tab`}
+            aria-current={isActive ? 'page' : undefined}
+          >
+            {isActive && (
+              <motion.span
+                layoutId="mobileActiveIndicator"
+                className="mobile-nav-active-pill"
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+              />
+            )}
+            <Icon size={19} />
+            <span>{label}</span>
+          </button>
+        );
+      })}
     </nav>
   );
 }

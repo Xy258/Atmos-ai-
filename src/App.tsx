@@ -1,7 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MotionConfig } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  CheckCircle2,
   CloudSun,
   Globe2,
   LocateFixed,
@@ -9,8 +10,8 @@ import {
   Mountain,
   RefreshCw,
   Search,
-  Sparkles,
   Sun,
+  SunMoon,
   X,
 } from 'lucide-react';
 import {
@@ -87,11 +88,56 @@ export {
 
 const queryClient = new QueryClient();
 
+function isValidLocationShape(value: unknown): value is Location {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.name === 'string' &&
+    candidate.name.trim().length > 0 &&
+    typeof candidate.latitude === 'number' &&
+    typeof candidate.longitude === 'number' &&
+    Number.isFinite(candidate.latitude) &&
+    Number.isFinite(candidate.longitude) &&
+    candidate.latitude >= -90 &&
+    candidate.latitude <= 90 &&
+    candidate.longitude >= -180 &&
+    candidate.longitude <= 180
+  );
+}
+
+function sanitizeStoredSettings(raw: unknown): AppSettings {
+  if (!raw || typeof raw !== 'object') return DEFAULT_SETTINGS;
+  const s = raw as Record<string, unknown>;
+  const validThemes = new Set<AppTheme>(['auto', 'light', 'dark', 'day', 'night']);
+  const validWindUnits = new Set<AppSettings['windUnit']>(['km/h', 'mph', 'm/s', 'kn']);
+  const validTones = new Set<AppSettings['briefingTone']>([
+    'general',
+    'health',
+    'commute',
+    'outdoor',
+    'detailed',
+  ]);
+  return {
+    ...DEFAULT_SETTINGS,
+    tempUnit: s.tempUnit === 'F' ? 'F' : 'C',
+    windUnit: validWindUnits.has(s.windUnit as AppSettings['windUnit'])
+      ? (s.windUnit as AppSettings['windUnit'])
+      : DEFAULT_SETTINGS.windUnit,
+    precipUnit: s.precipUnit === 'in' ? 'in' : 'mm',
+    timeFormat: s.timeFormat === '24h' ? '24h' : '12h',
+    theme: validThemes.has(s.theme as AppTheme) ? (s.theme as AppTheme) : DEFAULT_SETTINGS.theme,
+    briefingTone: validTones.has(s.briefingTone as AppSettings['briefingTone'])
+      ? (s.briefingTone as AppSettings['briefingTone'])
+      : DEFAULT_SETTINGS.briefingTone,
+    simulateAlert: typeof s.simulateAlert === 'boolean' ? s.simulateAlert : DEFAULT_SETTINGS.simulateAlert,
+  };
+}
+
 function Home() {
   const [settings, setSettings] = useState<AppSettings>(() => {
     try {
       const stored = localStorage.getItem('atmos_settings');
-      return stored ? { ...DEFAULT_SETTINGS, ...JSON.parse(stored) } : DEFAULT_SETTINGS;
+      return stored ? sanitizeStoredSettings(JSON.parse(stored)) : DEFAULT_SETTINGS;
     } catch {
       return DEFAULT_SETTINGS;
     }
@@ -101,17 +147,23 @@ function Home() {
     try {
       const stored = localStorage.getItem('atmos_saved_locations');
       if (stored) {
-        const parsed = JSON.parse(stored) as Location[];
-        return parsed.map((item) =>
-          item.name === 'My Location'
-            ? DEFAULT_LOCATIONS[0]
-            : {
-                ...item,
-                name: cleanCityOrVillageName(item.name),
-                admin1: item.admin1 ? cleanCityOrVillageName(item.admin1) : item.admin1,
-                country: item.country ? cleanCityOrVillageName(cleanCountryName(item.country)) : item.country,
-              }
-        );
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          const validItems = parsed.filter(isValidLocationShape).map((item) =>
+            item.name === 'My Location'
+              ? DEFAULT_LOCATIONS[0]
+              : {
+                  ...item,
+                  id: typeof item.id === 'number' && Number.isFinite(item.id)
+                    ? item.id
+                    : Math.round(Math.abs(item.latitude * 10000 + item.longitude * 100)),
+                  name: cleanCityOrVillageName(item.name),
+                  admin1: typeof item.admin1 === 'string' ? cleanCityOrVillageName(item.admin1) : undefined,
+                  country: typeof item.country === 'string' ? cleanCityOrVillageName(cleanCountryName(item.country)) : undefined,
+                }
+          );
+          if (validItems.length > 0) return validItems;
+        }
       }
       return DEFAULT_LOCATIONS;
     } catch {
@@ -131,13 +183,16 @@ function Home() {
     try {
       const stored = localStorage.getItem('atmos_current_location');
       if (stored) {
-        const parsed = JSON.parse(stored) as Location;
-        if (parsed.name && parsed.name !== 'My Location') {
+        const parsed = JSON.parse(stored);
+        if (isValidLocationShape(parsed) && parsed.name !== 'My Location') {
           return {
             ...parsed,
+            id: typeof parsed.id === 'number' && Number.isFinite(parsed.id)
+              ? parsed.id
+              : Math.round(Math.abs(parsed.latitude * 10000 + parsed.longitude * 100)),
             name: cleanCityOrVillageName(parsed.name),
-            admin1: parsed.admin1 ? cleanCityOrVillageName(parsed.admin1) : parsed.admin1,
-            country: parsed.country ? cleanCityOrVillageName(cleanCountryName(parsed.country)) : parsed.country,
+            admin1: typeof parsed.admin1 === 'string' ? cleanCityOrVillageName(parsed.admin1) : undefined,
+            country: typeof parsed.country === 'string' ? cleanCityOrVillageName(cleanCountryName(parsed.country)) : undefined,
           };
         }
       }
@@ -296,7 +351,20 @@ function Home() {
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        document.querySelector<HTMLInputElement>('[data-testid="input-search-city"]')?.focus();
+        return;
+      }
+      if (!isTyping && !event.metaKey && !event.ctrlKey && !event.altKey && event.key === '/') {
         event.preventDefault();
         document.querySelector<HTMLInputElement>('[data-testid="input-search-city"]')?.focus();
       }
@@ -867,7 +935,7 @@ function Home() {
                 } · Click to cycle Auto / Light / Dark`}
               >
                 {settings.theme === 'auto' ? (
-                  <Sparkles size={16} />
+                  <SunMoon size={16} />
                 ) : effectiveTheme === 'light' ? (
                   <Sun size={16} />
                 ) : (
@@ -1007,84 +1075,93 @@ function Home() {
             {loading && !forecast ? (
               <LoadingState />
             ) : forecast && current && daily ? (
-              <div key={activeTab} className="tab-page-container animate-fade-in" style={{ width: '100%' }}>
-                {activeTab === 'Today' ? (
-                  <TodayView
-                    forecast={forecast}
-                    daily={daily}
-                    current={current}
-                    air={airQuality}
-                    visibilityKm={visibilityKm}
-                    hourlyStart={hourlyStart}
-                    insight={insight}
-                    onGenerateInsight={generateInsight}
-                    onNavigateToAirQuality={() => {
-                      setEnvMode('air');
-                      setActiveTab('Air Quality');
-                    }}
-                    onNavigateToWaterQuality={() => {
-                      setEnvMode('water');
-                      setActiveTab('Air Quality');
-                    }}
-                    settings={settings}
-                    onUpdateSettings={setSettings}
-                    location={location}
-                  />
-                ) : activeTab === 'Week' ? (
-                  <WeekView
-                    forecast={forecast}
-                    daily={daily}
-                    settings={settings}
-                    locationName={cleanCityOrVillageName(location.name)}
-                  />
-                ) : activeTab === 'Air Quality' ? (
-                  <AirQualityView
-                    air={air}
-                    location={location}
-                    forecast={forecast}
-                    visibilityKm={visibilityKm}
-                    settings={settings}
-                    onOpenGlobe={() => setIsGlobeModalOpen(true)}
-                    envMode={envMode}
-                    onChangeEnvMode={setEnvMode}
-                  />
-                ) : activeTab === 'Saved' ? (
-                  <SavedLocationsView
-                    savedList={savedList}
-                    activeLocation={location}
-                    onSelectLocation={pickLocation}
-                    onRemoveLocation={removeSavedLocation}
-                    onAddLocation={addSavedLocation}
-                    settings={settings}
-                  />
-                ) : (
-                  <SettingsView
-                    settings={settings}
-                    setSettings={setSettings}
-                    effectiveTheme={effectiveTheme}
-                    isActualDaylight={isActualDaylight}
-                    locationName={cleanCityOrVillageName(location.name)}
-                    weatherCode={current?.weather_code ?? 0}
-                    windSpeedKmh={current?.wind_speed_10m ?? 12}
-                    lastSyncStatus={lastSyncStatus}
-                    onSyncNow={async () => {
-                      updateServiceWorkerSyncLocation(location);
-                      const triggered = await triggerManualWeatherSync();
-                      showToast(
-                        triggered
-                          ? 'Background weather cache synced for offline access'
-                          : 'Offline cache refreshed from live feed'
-                      );
-                      void loadWeather(location, true);
-                    }}
-                    onReset={() => {
-                      setSettings(DEFAULT_SETTINGS);
-                      setSavedList(DEFAULT_LOCATIONS);
-                      showToast('Settings and saved locations reset to default');
-                    }}
-                  />
-                )}
-              </div>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeTab}
+                  className="tab-page-container w-full"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  {activeTab === 'Today' ? (
+                    <TodayView
+                      forecast={forecast}
+                      daily={daily}
+                      current={current}
+                      air={airQuality}
+                      visibilityKm={visibilityKm}
+                      hourlyStart={hourlyStart}
+                      insight={insight}
+                      onGenerateInsight={generateInsight}
+                      onNavigateToAirQuality={() => {
+                        setEnvMode('air');
+                        setActiveTab('Air Quality');
+                      }}
+                      onNavigateToWaterQuality={() => {
+                        setEnvMode('water');
+                        setActiveTab('Air Quality');
+                      }}
+                      settings={settings}
+                      onUpdateSettings={setSettings}
+                      location={location}
+                    />
+                  ) : activeTab === 'Week' ? (
+                    <WeekView
+                      forecast={forecast}
+                      daily={daily}
+                      settings={settings}
+                      locationName={cleanCityOrVillageName(location.name)}
+                    />
+                  ) : activeTab === 'Air Quality' ? (
+                    <AirQualityView
+                      air={air}
+                      location={location}
+                      forecast={forecast}
+                      visibilityKm={visibilityKm}
+                      settings={settings}
+                      onOpenGlobe={() => setIsGlobeModalOpen(true)}
+                      envMode={envMode}
+                      onChangeEnvMode={setEnvMode}
+                    />
+                  ) : activeTab === 'Saved' ? (
+                    <SavedLocationsView
+                      savedList={savedList}
+                      activeLocation={location}
+                      onSelectLocation={pickLocation}
+                      onRemoveLocation={removeSavedLocation}
+                      onAddLocation={addSavedLocation}
+                      settings={settings}
+                    />
+                  ) : (
+                    <SettingsView
+                      settings={settings}
+                      setSettings={setSettings}
+                      effectiveTheme={effectiveTheme}
+                      isActualDaylight={isActualDaylight}
+                      locationName={cleanCityOrVillageName(location.name)}
+                      weatherCode={current?.weather_code ?? 0}
+                      windSpeedKmh={current?.wind_speed_10m ?? 12}
+                      lastSyncStatus={lastSyncStatus}
+                      onSyncNow={async () => {
+                        updateServiceWorkerSyncLocation(location);
+                        const triggered = await triggerManualWeatherSync();
+                        showToast(
+                          triggered
+                            ? 'Background weather cache synced for offline access'
+                            : 'Offline cache refreshed from live feed'
+                        );
+                        void loadWeather(location, true);
+                      }}
+                      onReset={() => {
+                        setSettings(DEFAULT_SETTINGS);
+                        setSavedList(DEFAULT_LOCATIONS);
+                        showToast('Settings and saved locations reset to default');
+                      }}
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
             ) : !error ? (
               <EmptyState
                 onSearch={() =>
@@ -1113,12 +1190,26 @@ function Home() {
         />
       )}
 
-      {toastMessage && (
-        <div className="toast-popup" data-testid="toast-notification">
-          <Sparkles size={14} color="hsl(var(--accent))" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            key={toastMessage}
+            className="toast-popup"
+            data-testid="toast-notification"
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: 14, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.97 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            onClick={() => setToastMessage(null)}
+            title="Click to dismiss"
+          >
+            <CheckCircle2 size={15} className="shrink-0 text-emerald-500" />
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import { Activity, Droplets, Globe2 } from 'lucide-react';
 import { AqiTrendChart } from '@/components/AqiTrendChart';
 import { PollutantCard, type PollutantItem } from '@/components/PollutantCard';
@@ -240,12 +241,19 @@ export function AirQualityView({
               aria-selected={envMode === 'air'}
               data-testid="tab-env-air"
               onClick={() => onChangeEnvMode('air')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`relative isolate inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 envMode === 'air'
-                  ? 'bg-background text-foreground shadow-sm border border-border/60'
+                  ? 'text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
+              {envMode === 'air' && (
+                <motion.span
+                  layoutId="envModeTabIndicator"
+                  className="absolute inset-0 -z-10 rounded-lg bg-background shadow-sm border border-border/60"
+                  transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                />
+              )}
               <Activity size={13} />
               <span>Air Quality</span>
             </button>
@@ -255,12 +263,19 @@ export function AirQualityView({
               aria-selected={envMode === 'water'}
               data-testid="tab-env-water"
               onClick={() => onChangeEnvMode('water')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`relative isolate inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 envMode === 'water'
-                  ? 'bg-background text-foreground shadow-sm border border-border/60'
+                  ? 'text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
+              {envMode === 'water' && (
+                <motion.span
+                  layoutId="envModeTabIndicator"
+                  className="absolute inset-0 -z-10 rounded-lg bg-background shadow-sm border border-border/60"
+                  transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                />
+              )}
               <Droplets size={13} />
               <span>Water Quality</span>
             </button>
@@ -280,14 +295,30 @@ export function AirQualityView({
         </div>
       </div>
 
+      <AnimatePresence mode="wait">
       {envMode === 'water' ? (
-        <WaterQualityPanel
-          activeLocation={location}
-          tempUnit={settings.tempUnit}
-          windUnit={settings.windUnit}
-        />
+        <motion.div
+          key="env-water"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -5 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <WaterQualityPanel
+            activeLocation={location}
+            tempUnit={settings.tempUnit}
+            windUnit={settings.windUnit}
+          />
+        </motion.div>
       ) : (
-        <>
+        <motion.div
+          key="env-air"
+          className="space-y-5"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -5 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        >
           <section className="aqi-hero-card" data-testid="card-aqi-hero">
             <div className="aqi-hero-main-group">
               <div
@@ -455,8 +486,9 @@ export function AirQualityView({
               </div>
             </div>
           )}
-        </>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -10,7 +10,14 @@ export default function handler(req: IncomingMessage & { url?: string }, res: Se
     parsed.searchParams.delete('__route');
     const qs = parsed.searchParams.toString();
     if (route !== null) {
-      req.url = `/api/${route.replace(/^\/+/, '')}${qs ? `?${qs}` : ''}`;
+      const normalized = route.replace(/\\/g, '/').replace(/^\/+/, '');
+      if (normalized.includes('..') || normalized.includes('\0') || /[\r\n]/.test(normalized)) {
+        res.statusCode = 400;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: 'Invalid route path.' }));
+        return;
+      }
+      req.url = `/api/${normalized}${qs ? `?${qs}` : ''}`;
     }
   }
   return app(req as any, res as any);

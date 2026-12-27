@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useGenerateWeatherInsight } from '@workspace/api-client-react';
 import {
   Activity,
@@ -111,9 +112,16 @@ export function AtmosBriefingCard({
         setFocusMenuOpen(false);
       }
     }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setFocusMenuOpen(false);
+    }
     if (focusMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
-      return () => document.removeEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleEscape);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+        document.removeEventListener('keydown', handleEscape);
+      };
     }
   }, [focusMenuOpen]);
 
@@ -441,7 +449,7 @@ export function AtmosBriefingCard({
       <div className="briefing-header-row">
         <div className="briefing-badge">
           <Activity size={14} />
-          <span>ATMOS BRIEFING</span>
+          <span>Atmos Briefing</span>
         </div>
 
         <div className="briefing-focus-wrap" ref={dropdownRef}>
@@ -451,7 +459,7 @@ export function AtmosBriefingCard({
             onClick={() => setFocusMenuOpen((prev) => !prev)}
             aria-haspopup="true"
             aria-expanded={focusMenuOpen}
-            title="Choose Atmos AI Briefing Focus"
+            title="Choose Atmos Briefing Focus"
           >
             <CurrentIcon size={12} className="text-amber-700 dark:text-amber-400 shrink-0" />
             <span className="briefing-focus-label">
@@ -463,39 +471,48 @@ export function AtmosBriefingCard({
             />
           </button>
 
-          {focusMenuOpen && (
-            <div className="briefing-focus-dropdown" role="menu">
-              <div className="briefing-focus-dropdown-header">Atmos AI Briefing Focus</div>
-              {BRIEFING_FOCUS_OPTIONS.map((opt) => {
-                const Icon = opt.icon;
-                const isSelected = briefingTone === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`briefing-focus-dropdown-item ${isSelected ? 'active' : ''}`}
-                    onClick={() => {
-                      onToneChange?.(opt.id);
-                      setFocusMenuOpen(false);
-                      onGenerate(opt.id);
-                    }}
-                    role="menuitem"
-                  >
-                    <div className="briefing-focus-item-icon">
-                      <Icon size={13} />
-                    </div>
-                    <div className="briefing-focus-item-content">
-                      <div className="briefing-focus-item-title">
-                        <span>{opt.fullTitle}</span>
-                        {isSelected && <Check size={13} className="text-amber-700 dark:text-amber-400 shrink-0" />}
+          <AnimatePresence>
+            {focusMenuOpen && (
+              <motion.div
+                className="briefing-focus-dropdown"
+                role="menu"
+                initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <div className="briefing-focus-dropdown-header">Atmos Briefing Focus</div>
+                {BRIEFING_FOCUS_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  const isSelected = briefingTone === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`briefing-focus-dropdown-item ${isSelected ? 'active' : ''}`}
+                      onClick={() => {
+                        onToneChange?.(opt.id);
+                        setFocusMenuOpen(false);
+                        onGenerate(opt.id);
+                      }}
+                      role="menuitem"
+                    >
+                      <div className="briefing-focus-item-icon">
+                        <Icon size={13} />
                       </div>
-                      <div className="briefing-focus-item-desc">{opt.desc}</div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                      <div className="briefing-focus-item-content">
+                        <div className="briefing-focus-item-title">
+                          <span>{opt.fullTitle}</span>
+                          {isSelected && <Check size={13} className="text-amber-700 dark:text-amber-400 shrink-0" />}
+                        </div>
+                        <div className="briefing-focus-item-desc">{opt.desc}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
@@ -517,7 +534,7 @@ export function AtmosBriefingCard({
                 <HeartPulse size={15} />
               </div>
               <div className="briefing-health-content">
-                <div className="briefing-health-tag">WEATHER CONDITION HEALTH ADVISORY</div>
+                <div className="briefing-health-tag">Condition Health Advisory</div>
                 <p className="briefing-health-text">{activeWeatherHealthTip}</p>
               </div>
             </div>

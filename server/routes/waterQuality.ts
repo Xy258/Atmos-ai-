@@ -123,6 +123,37 @@ export interface WaterQualityResponse {
 
 const waterQualityCache = new Map<string, { expiresAt: number; data: WaterQualityResponse }>();
 const WATER_CACHE_TTL_MS = 10 * 60_000; // 10 minutes
+const MAX_WATER_CACHE_SIZE = 200;
+
+function isValidLatLon(lat: number, lon: number): boolean {
+  return Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+}
+
+function sanitizeLabel(value: string, maxLen = 100): string {
+  return value.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLen);
+}
+
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function setWaterCache(key: string, data: WaterQualityResponse) {
+  const now = Date.now();
+  if (waterQualityCache.size >= MAX_WATER_CACHE_SIZE) {
+    for (const [k, v] of waterQualityCache) {
+      if (now >= v.expiresAt || waterQualityCache.size >= MAX_WATER_CACHE_SIZE) {
+        waterQualityCache.delete(k);
+      }
+      if (waterQualityCache.size < MAX_WATER_CACHE_SIZE * 0.8) break;
+    }
+  }
+  waterQualityCache.set(key, { expiresAt: now + WATER_CACHE_TTL_MS, data });
+}
 
 async function fetchUsgsStations(lat: number, lon: number): Promise<LiveWaterStation[]> {
   // USGS covers North America, US territories, Hawaii, Alaska, Puerto Rico
@@ -304,7 +335,9 @@ async function fetchUkEaStations(lat: number, lon: number): Promise<LiveWaterSta
 }
 
 async function fetchNearbyWaterBodies(lat: number, lon: number): Promise<NearbyWaterBody[]> {
-  const query = `[out:json][timeout:4];(way["natural"="water"]["name"](around:12000,${lat},${lon});way["waterway"~"river|canal|stream"]["name"](around:12000,${lat},${lon}););out center 12;`;
+  const safeLat = lat.toFixed(5);
+  const safeLon = lon.toFixed(5);
+  const query = `[out:json][timeout:4];(way["natural"="water"]["name"](around:12000,${safeLat},${safeLon});way["waterway"~"river|canal|stream"]["name"](around:12000,${safeLat},${safeLon}););out center 12;`;
   const endpoints = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
@@ -401,10 +434,10 @@ async function fetchGroundedRegionalReport(
     if (Array.isArray(rawChunks)) {
       for (const chunk of rawChunks) {
         const uri = chunk?.web?.uri;
-        const title = chunk?.web?.title || "Public Water Report";
-        if (typeof uri === "string" && uri.startsWith("http") && !seenUrls.has(uri)) {
+        const title = sanitizeLabel(String(chunk?.web?.title || "Public Water Report"), 120);
+        if (typeof uri === "string" && isSafeHttpUrl(uri) && !seenUrls.has(uri)) {
           seenUrls.add(uri);
-          citations.push({ title: String(title), url: uri });
+          citations.push({ title, url: uri });
         }
       }
     }
@@ -421,10 +454,10 @@ async function fetchGroundedRegionalReport(
 router.get("/weather/water-quality", async (req, res) => {
   const lat = Number(req.query.latitude ?? req.query.lat);
   const lon = Number(req.query.longitude ?? req.query.lon);
-  const areaName = String(req.query.name ?? "Selected Area").trim() || "Selected Area";
+  const areaName = sanitizeLabel(String(req.query.name ?? "Selected Area"), 100) || "Selected Area";
 
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    res.status(400).json({ error: "Valid latitude and longitude are required." });
+  if (!isValidLatLon(lat, lon)) {
+    res.status(400).json({ error: "Valid latitude (-90 to 90) and longitude (-180 to 180) are required." });
     return;
   }
 
@@ -742,10 +775,7 @@ router.get("/weather/water-quality", async (req, res) => {
     regionalReport,
   };
 
-  waterQualityCache.set(cacheKey, {
-    expiresAt: Date.now() + WATER_CACHE_TTL_MS,
-    data: result,
-  });
+  setWaterCache(cacheKey, result);
 
   logger.info(`[Atmos] Water quality served for ${areaName} (${result.mode})`);
   res.setHeader("Cache-Control", "public, max-age=300");

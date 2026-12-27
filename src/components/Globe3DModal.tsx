@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   X,
   RotateCcw,
@@ -613,6 +614,8 @@ export function Globe3DModal({
   // WebGL Specific Refs
   const earthGroupRef = useRef<THREE.Group | null>(null);
   const earthMeshRef = useRef<THREE.Mesh | null>(null);
+  const glbModelRef = useRef<THREE.Group | null>(null);
+  const isGlbActiveRef = useRef<boolean>(false);
   const bordersMeshRef = useRef<THREE.Mesh | null>(null);
   const cloudMeshRef = useRef<THREE.Mesh | null>(null);
   const tempMeshRef = useRef<THREE.Mesh | null>(null);
@@ -623,6 +626,7 @@ export function Globe3DModal({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const texturesRef = useRef<{
+    glbAlbedo?: THREE.Texture;
     satellite?: THREE.Texture;
     night?: THREE.Texture;
     topology?: THREE.Texture;
@@ -850,27 +854,51 @@ export function Globe3DModal({
     const earthRadius = 2.0;
     const proceduralTexture = createProceduralEarthTexture();
     const textureLoader = new THREE.TextureLoader();
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+
+    let isDisposed = false;
+    let fallbackDisposed = false;
 
     const satelliteTexture = textureLoader.load('/assets/earth-blue-marble.jpg', (tex) => {
+      if (isDisposed) return;
       tex.colorSpace = THREE.SRGBColorSpace;
-      if (earthMeshRef.current && mapModeRef.current === 'satellite') {
-        (earthMeshRef.current.material as THREE.MeshStandardMaterial).map = tex;
-        (earthMeshRef.current.material as THREE.MeshStandardMaterial).needsUpdate = true;
+      tex.anisotropy = maxAnisotropy;
+      if (!isGlbActiveRef.current && earthMeshRef.current && mapModeRef.current === 'satellite') {
+        const mat = earthMeshRef.current.material as THREE.MeshStandardMaterial;
+        mat.map = tex;
+        mat.needsUpdate = true;
       }
     });
     satelliteTexture.colorSpace = THREE.SRGBColorSpace;
+    satelliteTexture.anisotropy = maxAnisotropy;
 
     const nightTexture = textureLoader.load('/assets/earth-night.jpg', (tex) => {
+      if (isDisposed) return;
       tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAnisotropy;
+      tex.flipY = !isGlbActiveRef.current;
+      tex.needsUpdate = true;
       if (earthMeshRef.current && mapModeRef.current === 'night') {
-        (earthMeshRef.current.material as THREE.MeshStandardMaterial).map = tex;
-        (earthMeshRef.current.material as THREE.MeshStandardMaterial).needsUpdate = true;
+        const mat = earthMeshRef.current.material as THREE.MeshStandardMaterial;
+        mat.map = tex;
+        mat.needsUpdate = true;
       }
     });
     nightTexture.colorSpace = THREE.SRGBColorSpace;
+    nightTexture.anisotropy = maxAnisotropy;
 
-    const topologyTexture = textureLoader.load('/assets/earth-topology.png');
-    const waterTexture = textureLoader.load('/assets/earth-water.png');
+    const topologyTexture = textureLoader.load('/assets/earth-topology.png', (tex) => {
+      if (isDisposed) return;
+      tex.anisotropy = maxAnisotropy;
+      tex.flipY = !isGlbActiveRef.current;
+      tex.needsUpdate = true;
+    });
+    const waterTexture = textureLoader.load('/assets/earth-water.png', (tex) => {
+      if (isDisposed) return;
+      tex.anisotropy = maxAnisotropy;
+      tex.flipY = !isGlbActiveRef.current;
+      tex.needsUpdate = true;
+    });
 
     texturesRef.current = {
       satellite: satelliteTexture,
@@ -880,7 +908,7 @@ export function Globe3DModal({
       procedural: proceduralTexture,
     };
 
-    // Earth Sphere
+    // Temporary / fallback Earth sphere shown seamlessly while the GLB model loads
     const earthGeo = new THREE.SphereGeometry(earthRadius, 64, 64);
     const initialMap = mapModeRef.current === 'night' ? nightTexture : satelliteTexture;
     const earthMat = new THREE.MeshStandardMaterial({
@@ -892,8 +920,123 @@ export function Globe3DModal({
       metalness: 0.08,
     });
     const earthMesh = new THREE.Mesh(earthGeo, earthMat);
+    isGlbActiveRef.current = false;
     earthMeshRef.current = earthMesh;
     earthGroup.add(earthMesh);
+
+    const disposeObjectTree = (root: THREE.Object3D) => {
+      root.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry?.dispose();
+          const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of materials) {
+            if (!m) continue;
+            const std = m as THREE.MeshStandardMaterial;
+            if (std.map && std.map !== nightTexture && std.map !== satelliteTexture && std.map !== proceduralTexture) {
+              std.map.dispose();
+            }
+            if (std.bumpMap && std.bumpMap !== topologyTexture) std.bumpMap.dispose();
+            if (std.roughnessMap && std.roughnessMap !== waterTexture) std.roughnessMap.dispose();
+            std.normalMap?.dispose();
+            std.emissiveMap?.dispose();
+            m.dispose();
+          }
+        }
+      });
+    };
+
+    // Load primary 3D globe model (timeworx-world-4045.glb)
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
+      '/assets/timeworx-world-4045.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        if (isDisposed) {
+          disposeObjectTree(model);
+          return;
+        }
+
+        // Normalize model so its outer radius matches earthRadius (2.0) exactly
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z);
+        if (maxDim > 0) {
+          const scaleFactor = (earthRadius * 2) / maxDim;
+          model.scale.multiplyScalar(scaleFactor);
+          model.position.sub(center.multiplyScalar(scaleFactor));
+        }
+
+        let primaryMesh: THREE.Mesh | null = null;
+        model.traverse((child) => {
+          if (child instanceof THREE.Mesh && !primaryMesh) {
+            primaryMesh = child;
+          }
+        });
+
+        if (!primaryMesh) {
+          disposeObjectTree(model);
+          return;
+        }
+
+        const glbMesh = primaryMesh as THREE.Mesh;
+        const rawMat = Array.isArray(glbMesh.material) ? glbMesh.material[0] : glbMesh.material;
+        const glbMat =
+          rawMat instanceof THREE.MeshStandardMaterial
+            ? rawMat
+            : new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.05 });
+
+        const glbAlbedo = glbMat.map ?? null;
+        if (glbAlbedo) {
+          glbAlbedo.colorSpace = THREE.SRGBColorSpace;
+          glbAlbedo.anisotropy = maxAnisotropy;
+          glbAlbedo.needsUpdate = true;
+          texturesRef.current.glbAlbedo = glbAlbedo;
+        }
+
+        // GLB UVs are top-down (flipY = false); align overlay maps accordingly
+        isGlbActiveRef.current = true;
+        nightTexture.flipY = false;
+        nightTexture.needsUpdate = true;
+        topologyTexture.flipY = false;
+        topologyTexture.needsUpdate = true;
+        waterTexture.flipY = false;
+        waterTexture.needsUpdate = true;
+
+        glbMat.side = THREE.FrontSide;
+        glbMat.bumpMap = topologyTexture;
+        glbMat.bumpScale = 0.035;
+        if (mapModeRef.current === 'night') {
+          glbMat.map = nightTexture;
+          glbMat.roughnessMap = null;
+          glbMat.roughness = 0.75;
+        } else {
+          glbMat.map = glbAlbedo ?? satelliteTexture;
+          glbMat.roughnessMap = waterTexture;
+          glbMat.roughness = 0.6;
+        }
+        glbMat.metalness = 0.05;
+        glbMat.needsUpdate = true;
+        glbMesh.material = glbMat;
+
+        // Swap out the temporary sphere cleanly
+        earthGroup.remove(earthMesh);
+        if (!fallbackDisposed) {
+          earthGeo.dispose();
+          earthMat.dispose();
+          fallbackDisposed = true;
+        }
+
+        earthGroup.add(model);
+        glbModelRef.current = model;
+        earthMeshRef.current = glbMesh;
+      },
+      undefined,
+      (err) => {
+        console.warn('Could not load timeworx-world-4045.glb, keeping fallback sphere:', err);
+      }
+    );
 
     // Country Borders
     const bordersGeo = new THREE.SphereGeometry(earthRadius * 1.002, 64, 64);
@@ -1219,6 +1362,7 @@ export function Globe3DModal({
     animId = requestAnimationFrame(animate);
 
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(animId);
       resizeObserver.disconnect();
       canvas.removeEventListener('mousedown', onMouseDown);
@@ -1231,8 +1375,20 @@ export function Globe3DModal({
       canvas.removeEventListener('webglcontextlost', onContextLost);
 
       // Clean up all resources
-      earthGeo.dispose();
-      earthMat.dispose();
+      if (!fallbackDisposed) {
+        earthGeo.dispose();
+        earthMat.dispose();
+        fallbackDisposed = true;
+      }
+      if (glbModelRef.current) {
+        disposeObjectTree(glbModelRef.current);
+        glbModelRef.current = null;
+      }
+      texturesRef.current.glbAlbedo?.dispose();
+      texturesRef.current.glbAlbedo = undefined;
+      isGlbActiveRef.current = false;
+      earthMeshRef.current = null;
+
       satelliteTexture.dispose();
       nightTexture.dispose();
       topologyTexture.dispose();
@@ -1279,11 +1435,12 @@ export function Globe3DModal({
   useEffect(() => {
     if (use2DFallback || !earthMeshRef.current) return;
     const mat = earthMeshRef.current.material as THREE.MeshStandardMaterial;
-    if (mapMode === 'satellite' && texturesRef.current.satellite) {
-      mat.map = texturesRef.current.satellite;
+    const baseSatellite = texturesRef.current.glbAlbedo ?? texturesRef.current.satellite;
+    if (mapMode === 'satellite' && baseSatellite) {
+      mat.map = baseSatellite;
       mat.bumpMap = texturesRef.current.topology || null;
       mat.roughnessMap = texturesRef.current.water || null;
-      mat.roughness = 0.65;
+      mat.roughness = isGlbActiveRef.current ? 0.6 : 0.65;
       mat.needsUpdate = true;
     } else if (mapMode === 'night' && texturesRef.current.night) {
       mat.map = texturesRef.current.night;

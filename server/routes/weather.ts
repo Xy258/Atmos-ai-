@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { isIP } from "node:net";
 import { GoogleGenAI } from "@google/genai";
 import { logger } from "../lib/logger.ts";
 import {
@@ -100,6 +101,93 @@ export interface OpenWeatherNormalizedBundle {
 
 const owmBundleCache = new Map<string, { expiresAt: number; data: OpenWeatherNormalizedBundle }>();
 const OWM_CACHE_TTL_MS = 120_000; // 2 minutes
+const MAX_OWM_CACHE_SIZE = 250;
+const ALLOWED_BRIEFING_FOCUS = new Set(["general", "health", "commute", "outdoor", "detailed"]);
+
+function setOwmCache(key: string, data: OpenWeatherNormalizedBundle): void {
+  const now = Date.now();
+  if (owmBundleCache.size >= MAX_OWM_CACHE_SIZE) {
+    for (const [k, entry] of owmBundleCache) {
+      if (entry.expiresAt <= now) {
+        owmBundleCache.delete(k);
+      }
+    }
+    if (owmBundleCache.size >= MAX_OWM_CACHE_SIZE) {
+      const oldestKey = owmBundleCache.keys().next().value;
+      if (oldestKey !== undefined) owmBundleCache.delete(oldestKey);
+    }
+  }
+  owmBundleCache.set(key, { expiresAt: now + OWM_CACHE_TTL_MS, data });
+}
+
+function isValidLatLon(lat: number, lon: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lon >= -180 &&
+    lon <= 180
+  );
+}
+
+function sanitizePromptText(value: unknown, maxLen: number): string {
+  return String(value ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function isPublicIpAddress(raw: string): string | null {
+  const cleaned = raw.trim().replace(/^::ffff:/i, "");
+  const version = isIP(cleaned);
+  if (version === 0) return null;
+
+  if (version === 4) {
+    const parts = cleaned.split(".").map(Number);
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+      return null;
+    }
+    const [a, b] = parts;
+    // Block loopback, private RFC1918, CGNAT, link-local, unspecified, multicast, and reserved ranges
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 192 && b === 0 && parts[2] === 2) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      (a === 198 && b === 51 && parts[2] === 100) ||
+      (a === 203 && b === 0 && parts[2] === 113) ||
+      a >= 224
+    ) {
+      return null;
+    }
+    return cleaned;
+  }
+
+  // IPv6 checks: block unspecified, loopback, unique-local, link-local, multicast, and documentation prefixes
+  const lower = cleaned.toLowerCase();
+  if (
+    lower === "::" ||
+    lower === "::1" ||
+    lower.startsWith("fc") ||
+    lower.startsWith("fd") ||
+    lower.startsWith("fe8") ||
+    lower.startsWith("fe9") ||
+    lower.startsWith("fea") ||
+    lower.startsWith("feb") ||
+    lower.startsWith("ff") ||
+    lower.startsWith("2001:db8:")
+  ) {
+    return null;
+  }
+  return cleaned;
+}
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return Promise.race([
@@ -291,10 +379,7 @@ async function fetchOpenWeatherBundle(
       airPollution,
     };
 
-    owmBundleCache.set(cacheKey, {
-      expiresAt: Date.now() + OWM_CACHE_TTL_MS,
-      data: bundle,
-    });
+    setOwmCache(cacheKey, bundle);
     return bundle;
   } catch (err) {
     logger.info("[Atmos] OpenWeatherMap fetch bypassed:", err instanceof Error ? err.message : "");
@@ -768,8 +853,8 @@ router.get("/weather/openweather", async (req, res) => {
   const lat = Number(req.query.latitude ?? req.query.lat);
   const lon = Number(req.query.longitude ?? req.query.lon);
 
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    res.status(400).json({ error: "Valid latitude and longitude are required." });
+  if (!isValidLatLon(lat, lon)) {
+    res.status(400).json({ error: "Valid latitude (-90..90) and longitude (-180..180) are required." });
     return;
   }
 
@@ -799,11 +884,20 @@ router.get("/weather/tile/:layer/:z/:x/:y", async (req, res) => {
   }
 
   const { layer, z: zRaw, x: xRaw, y: yRaw } = req.params;
-  const z = Number.parseInt(zRaw, 10);
-  const x = Number.parseInt(xRaw, 10);
-  const y = Number.parseInt(yRaw.replace(/\.png$/i, ""), 10);
+  if (
+    !ALLOWED_OWM_TILE_LAYERS.has(layer) ||
+    !/^\d+$/.test(zRaw) ||
+    !/^\d+$/.test(xRaw) ||
+    !/^\d+(?:\.png)?$/i.test(yRaw)
+  ) {
+    res.status(400).json({ error: "Invalid tile layer or coordinate format." });
+    return;
+  }
+  const z = Number(zRaw);
+  const x = Number(xRaw);
+  const y = Number(yRaw.replace(/\.png$/i, ""));
 
-  if (!ALLOWED_OWM_TILE_LAYERS.has(layer) || !Number.isInteger(z) || z < 0 || z > 5) {
+  if (!Number.isInteger(z) || z < 0 || z > 5) {
     res.status(400).json({ error: "Invalid tile layer or zoom." });
     return;
   }
@@ -839,7 +933,7 @@ router.get("/weather/tile/:layer/:z/:x/:y", async (req, res) => {
  * Combined City / Village Search (OpenWeather Geo 1.0 + Open-Meteo Geocoding)
  */
 router.get("/weather/search", async (req, res) => {
-  const q = String(req.query.q ?? "").trim();
+  const q = sanitizePromptText(req.query.q, 100);
   if (q.length < 2) {
     res.json({ results: [] });
     return;
@@ -920,6 +1014,7 @@ router.get("/weather/search", async (req, res) => {
     });
   }
 
+  res.setHeader("Cache-Control", "public, max-age=300");
   res.json({ results: combined.slice(0, 8) });
 });
 
@@ -935,19 +1030,22 @@ router.post("/weather/insight", async (req, res) => {
   }
 
   const {
-    location,
-    localTime,
+    location: rawLocation,
+    localTime: rawLocalTime,
     current,
     airQuality,
     upcoming,
-    focus = "general",
+    focus: rawFocus = "general",
     latitude,
     longitude,
   } = parsedBody.data;
+  const location = sanitizePromptText(rawLocation, 100) || "Current Location";
+  const localTime = sanitizePromptText(rawLocalTime, 64) || new Date().toISOString();
+  const focus = ALLOWED_BRIEFING_FOCUS.has(rawFocus) ? rawFocus : "general";
 
   // Enrich with live OpenWeatherMap ground station observations & 3h trend when coordinates are available
   const owmBundle =
-    typeof latitude === "number" && typeof longitude === "number"
+    typeof latitude === "number" && typeof longitude === "number" && isValidLatLon(latitude, longitude)
       ? await fetchOpenWeatherBundle(latitude, longitude)
       : null;
 
@@ -1096,18 +1194,21 @@ router.post("/weather/lifestyle", async (req, res) => {
   }
 
   const {
-    location,
-    localTime,
+    location: rawLocation,
+    localTime: rawLocalTime,
     current,
     airQuality,
     upcoming,
-    customActivity,
+    customActivity: rawCustomActivity,
     latitude,
     longitude,
   } = parsedBody.data;
+  const location = sanitizePromptText(rawLocation, 100) || "Current Location";
+  const localTime = sanitizePromptText(rawLocalTime, 64) || new Date().toISOString();
+  const customActivity = sanitizePromptText(rawCustomActivity, 120);
 
   const owmBundle =
-    typeof latitude === "number" && typeof longitude === "number"
+    typeof latitude === "number" && typeof longitude === "number" && isValidLatLon(latitude, longitude)
       ? await fetchOpenWeatherBundle(latitude, longitude)
       : null;
 
@@ -1227,18 +1328,29 @@ Use Celsius, km/h, and plain language. Do not mention being an AI.`;
 });
 
 router.get("/weather/ip-location", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   try {
     const clientIp = req.headers["x-forwarded-for"] || req.socket.remoteAddress;
-    const ipStr = typeof clientIp === "string" ? clientIp.split(",")[0].trim() : "";
-    const url =
-      ipStr && ipStr !== "127.0.0.1" && ipStr !== "::1" && !ipStr.startsWith("192.168.")
-        ? `https://ipwho.is/${ipStr}`
-        : "https://ipwho.is/";
+    const rawCandidate = typeof clientIp === "string" ? clientIp.split(",")[0].trim() : "";
+    const validPublicIp = rawCandidate ? isPublicIpAddress(rawCandidate) : null;
+    const url = validPublicIp
+      ? `https://ipwho.is/${encodeURIComponent(validPublicIp)}`
+      : "https://ipwho.is/";
 
-    const ipRes = await fetch(url, { headers: { "User-Agent": "AtmosWeather/1.0" } });
+    const ipRes = await withTimeout(
+      fetch(url, { headers: { "User-Agent": "AtmosWeather/1.0" } }),
+      3500,
+      "IpLocation"
+    );
     if (ipRes.ok) {
       const data = await ipRes.json();
-      if (data?.success !== false && data?.city && data?.latitude && data?.longitude) {
+      if (
+        data?.success !== false &&
+        data?.city &&
+        typeof data?.latitude === "number" &&
+        typeof data?.longitude === "number" &&
+        isValidLatLon(data.latitude, data.longitude)
+      ) {
         res.json({
           id: Math.round(Math.abs(data.latitude * 10000 + data.longitude * 100)),
           city: cleanCityOrVillage(data.city),
@@ -1261,8 +1373,8 @@ router.get("/weather/reverse-geocode", async (req, res) => {
   const lat = Number(req.query.latitude ?? req.query.lat);
   const lon = Number(req.query.longitude ?? req.query.lon);
 
-  if (isNaN(lat) || isNaN(lon)) {
-    res.status(400).json({ error: "Valid latitude and longitude are required." });
+  if (!isValidLatLon(lat, lon)) {
+    res.status(400).json({ error: "Valid latitude (-90..90) and longitude (-180..180) are required." });
     return;
   }
 

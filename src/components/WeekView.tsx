@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Droplets } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ChevronDown, Droplets } from 'lucide-react';
 import { AnimatedWeatherIcon } from '@/components/AnimatedWeatherIcon';
 import {
   WEATHER_TEXT,
@@ -129,49 +130,60 @@ export function WeekView({
                 </div>
 
                 <span className="day-expand-btn" aria-hidden="true">
-                  {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  <ChevronDown
+                    size={16}
+                    className={`transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                  />
                 </span>
               </button>
 
-              {isExpanded && (
-                <div className="day-accordion animate-rise">
-                  <div className="section-heading" style={{ marginBottom: 10 }}>
-                    <span className="eyebrow">Hourly Progression · {fullDay(date)}</span>
-                    <span className="section-note tabular-nums">
-                      Sunrise {formatTime(daily.sunrise[index], forecast.timezone, settings.timeFormat)} · Sunset{' '}
-                      {formatTime(daily.sunset[index], forecast.timezone, settings.timeFormat)}
-                    </span>
-                  </div>
-                  <div className="day-hourly-strip tabular-nums">
-                    {dayHours
-                      .filter((_, i) => i % 3 === 0)
-                      .map((time, hIdx) => {
-                        const absoluteIdx = dayHourlyOffset + hIdx * 3;
-                        const isHourDay = isHourDaylight(time, daily.sunrise[index], daily.sunset[index]);
-                        return (
-                          <div className="day-hourly-item" key={time}>
-                            <div className="day-hourly-time">
-                              {formatTime(time, forecast.timezone, settings.timeFormat)}
+              <AnimatePresence initial={false}>
+                {isExpanded && (
+                  <motion.div
+                    className="day-accordion"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <div className="section-heading" style={{ marginBottom: 10 }}>
+                      <span className="eyebrow">Hourly Progression · {fullDay(date)}</span>
+                      <span className="section-note tabular-nums">
+                        Sunrise {formatTime(daily.sunrise[index], forecast.timezone, settings.timeFormat)} · Sunset{' '}
+                        {formatTime(daily.sunset[index], forecast.timezone, settings.timeFormat)}
+                      </span>
+                    </div>
+                    <div className="day-hourly-strip tabular-nums">
+                      {dayHours
+                        .filter((_, i) => i % 3 === 0)
+                        .map((time, hIdx) => {
+                          const absoluteIdx = dayHourlyOffset + hIdx * 3;
+                          const isHourDay = isHourDaylight(time, daily.sunrise[index], daily.sunset[index]);
+                          return (
+                            <div className="day-hourly-item" key={time}>
+                              <div className="day-hourly-time">
+                                {formatTime(time, forecast.timezone, settings.timeFormat)}
+                              </div>
+                              <AnimatedWeatherIcon
+                                code={forecast.hourly.weather_code[absoluteIdx]}
+                                isDay={isHourDay}
+                                variant="compact"
+                                size={18}
+                                style={{ margin: '6px auto', color: 'hsl(var(--primary))' }}
+                              />
+                              <div className="day-hourly-temp">
+                                {formatTempDisplay(forecast.hourly.temperature_2m[absoluteIdx], settings.tempUnit)}
+                              </div>
+                              <div className="day-hourly-rain">
+                                {forecast.hourly.precipitation_probability[absoluteIdx]}% rain
+                              </div>
                             </div>
-                            <AnimatedWeatherIcon
-                              code={forecast.hourly.weather_code[absoluteIdx]}
-                              isDay={isHourDay}
-                              variant="compact"
-                              size={18}
-                              style={{ margin: '6px auto', color: 'hsl(var(--primary))' }}
-                            />
-                            <div className="day-hourly-temp">
-                              {formatTempDisplay(forecast.hourly.temperature_2m[absoluteIdx], settings.tempUnit)}
-                            </div>
-                            <div className="day-hourly-rain">
-                              {forecast.hourly.precipitation_probability[absoluteIdx]}% rain
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
+                          );
+                        })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           );
         })}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atmos-v4';
+const CACHE_NAME = 'atmos-v5';
 const WEATHER_CACHE = 'atmos-weather-cache';
 const CONFIG_CACHE = 'atmos-sync-config';
 
@@ -174,15 +174,29 @@ self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data) return;
 
-  if (data.type === 'SET_SYNC_LOCATION' && data.location) {
-    caches.open(CONFIG_CACHE).then((cache) => {
-      cache.put(
-        '/api/sync/active-location',
-        new Response(JSON.stringify(data.location), {
-          headers: { 'Content-Type': 'application/json' },
-        })
-      );
-    });
+  if (data.type === 'SET_SYNC_LOCATION' && data.location && typeof data.location === 'object') {
+    const lat = data.location.latitude;
+    const lon = data.location.longitude;
+    const name = typeof data.location.name === 'string' ? data.location.name.slice(0, 120) : '';
+    if (
+      typeof lat === 'number' &&
+      typeof lon === 'number' &&
+      Number.isFinite(lat) &&
+      Number.isFinite(lon) &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lon >= -180 &&
+      lon <= 180
+    ) {
+      caches.open(CONFIG_CACHE).then((cache) => {
+        cache.put(
+          '/api/sync/active-location',
+          new Response(JSON.stringify({ latitude: lat, longitude: lon, name }), {
+            headers: { 'Content-Type': 'application/json' },
+          })
+        );
+      });
+    }
   }
 
   if (data.type === 'TRIGGER_WEATHER_SYNC') {
